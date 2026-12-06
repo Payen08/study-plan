@@ -5937,7 +5937,7 @@
             background: #fff !important;
             min-height: 60px;
             padding: 12px 20px !important;
-            border-bottom-color: #e8eef6 !important;
+            border-bottom: 0 !important;
             gap: 12px;
         }
 
@@ -6558,46 +6558,158 @@
         .nb-tts-settings {
             position: absolute;
             right: 0;
-            bottom: calc(100% + 10px);
-            width: min(320px, calc(100vw - 32px));
-            padding: 14px;
-            border-radius: 16px;
-            border: 1px solid var(--border, #dbe6f2);
+            bottom: calc(100% + 12px);
+            width: min(360px, calc(100vw - 32px));
+            padding: 16px;
+            border-radius: 20px;
+            border: 1px solid var(--border, #e4e4e7);
             background: var(--surface, #fff);
-            box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.28);
+            box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.24);
             display: none;
             flex-direction: column;
-            gap: 10px;
+            gap: 14px;
             z-index: 30;
         }
 
         .nb-tts-settings.open { display: flex; }
 
+        .nb-tts-settings-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--foreground, #18181b);
+        }
+
         .nb-tts-field {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 6px;
             font-size: 12px;
             font-weight: 600;
-            color: var(--muted, #64748b);
+            color: var(--muted, #71717a);
         }
 
-        .nb-tts-field select,
-        .nb-tts-field input {
-            height: 36px;
-            padding: 6px 10px;
-            border-radius: 10px;
-            border: 1px solid var(--border, #d4dce8);
-            background: var(--surface-secondary, #f8fafc);
-            color: var(--foreground, #1e293b);
-            font-size: 12.5px;
+        .nb-tts-field select {
+            height: 40px;
+            padding: 8px 34px 8px 12px;
+            border-radius: 12px;
+            border: 0;
+            background-color: var(--surface-secondary, #f4f4f5);
+            background-image: url("data:image/svg+xml,%3Csvg width='15' height='15' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 9L12 15L18 9' stroke='%2352525b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 15px 15px;
+            color: var(--foreground, #18181b);
+            font-size: 13px;
+            font-weight: 600;
             outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        .nb-tts-slider {
+            width: 100%;
+            height: 6px;
+            accent-color: var(--accent, #006fee);
+            cursor: pointer;
+        }
+
+        .nb-tts-switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 2px 0;
+        }
+
+        .nb-tts-switch-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .nb-tts-switch-label {
+            font-size: 13px;
+            font-weight: 650;
+            color: var(--foreground, #18181b);
+        }
+
+        .nb-tts-switch-desc {
+            font-size: 11.5px;
+            color: var(--muted, #71717a);
+        }
+
+        .nb-hero-switch {
+            position: relative;
+            width: 44px;
+            height: 26px;
+            border-radius: 999px;
+            border: 0;
+            background: var(--surface-tertiary, #e4e4e7);
+            cursor: pointer;
+            flex: 0 0 auto;
+            transition: background 0.18s ease;
+            padding: 0;
+        }
+
+        .nb-hero-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            border-radius: 999px;
+            background: #fff;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+            transition: transform 0.18s ease;
+        }
+
+        .nb-hero-switch[aria-checked="true"] {
+            background: var(--accent, #006fee);
+        }
+
+        .nb-hero-switch[aria-checked="true"]::after {
+            transform: translateX(18px);
+        }
+
+        .nb-tts-settings-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 4px;
+        }
+
+        .nb-tts-preview-btn {
+            height: 34px;
+            padding: 0 14px;
+            border: 0;
+            border-radius: 999px;
+            background: var(--surface-secondary, #f4f4f5);
+            color: var(--foreground, #18181b);
+            font-size: 12.5px;
+            font-weight: 650;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .nb-tts-preview-btn:hover {
+            background: var(--accent-soft, #e6f1fe);
+            color: var(--accent, #006fee);
         }
 
         .nb-tts-tip {
-            font-size: 11px;
+            font-size: 11.5px;
             line-height: 1.45;
-            color: var(--muted, #64748b);
+            color: var(--muted, #71717a);
         }
 
         @media (max-width: 900px) {
@@ -9143,34 +9255,45 @@
                             <button type="button" class="nb-tts-ctrl" onclick="toggleNotebookTtsSettings()" title="语音设置" aria-label="语音设置"><i class="fas fa-sliders-h"></i></button>
                             <button type="button" class="nb-tts-ctrl" onclick="stopNotebookTts(true)" title="关闭朗读" aria-label="关闭朗读"><i class="fas fa-times"></i></button>
                             <div id="nb-tts-settings" class="nb-tts-settings">
-                                <label class="nb-tts-field">
-                                    <span>语音引擎</span>
-                                    <select id="nb-tts-engine-select" onchange="saveNotebookTtsConfig()">
-                                        <option value="auto">自动（Edge 优先微软神经网络）</option>
-                                        <option value="azure">微软 Azure 神经网络语音 API</option>
-                                    </select>
-                                </label>
-                                <label class="nb-tts-field">
-                                    <span>微软神经网络音色</span>
-                                    <select id="nb-tts-voice-select" onchange="saveNotebookTtsConfig()">
-                                        <option value="zh-CN-XiaoxiaoNeural">晓晓（女 · 自然温暖）</option>
-                                        <option value="zh-CN-YunxiNeural">云希（男 · 沉稳清晰）</option>
-                                        <option value="zh-CN-YunyangNeural">云扬（男 · 专业播音）</option>
-                                        <option value="zh-CN-XiaoyiNeural">晓伊（女 · 活泼轻快）</option>
-                                        <option value="en-US-JennyNeural">Jenny（English Neural）</option>
-                                    </select>
-                                </label>
-                                <div id="nb-tts-azure-fields" style="display:none;flex-direction:column;gap:8px;">
-                                    <label class="nb-tts-field">
-                                        <span>Azure Speech Region（区域）</span>
-                                        <input id="nb-tts-azure-region" type="text" placeholder="例如：eastasia" oninput="saveNotebookTtsConfig()">
-                                    </label>
-                                    <label class="nb-tts-field">
-                                        <span>Azure Speech Key（仅保存在本机）</span>
-                                        <input id="nb-tts-azure-key" type="password" autocomplete="off" placeholder="填入 Azure 语音密钥" oninput="saveNotebookTtsConfig()">
-                                    </label>
+                                <div class="nb-tts-settings-title">
+                                    <i class="fas fa-volume-up" aria-hidden="true"></i>
+                                    <span>语音朗读设置</span>
                                 </div>
-                                <div id="nb-tts-engine-tip" class="nb-tts-tip">Edge 浏览器零配置自动调用微软 Online (Natural) 神经网络语音；Safari/Chrome 可配置免费 Azure 语音密钥（每月 50 万字免费）。</div>
+                                <label class="nb-tts-field">
+                                    <span>朗读引擎</span>
+                                    <select id="nb-tts-engine-select" onchange="handleNotebookTtsEngineChange(this.value)">
+                                        <option value="neural">微软神经网络超拟真语音（免费·推荐）</option>
+                                        <option value="browser">系统语音（本地可用人声）</option>
+                                    </select>
+                                </label>
+                                <label class="nb-tts-field">
+                                    <span id="nb-tts-voice-field-label">神经网络超拟真音色</span>
+                                    <select id="nb-tts-voice-select" onchange="handleNotebookTtsVoiceChange(this.value)"></select>
+                                </label>
+                                <label class="nb-tts-field">
+                                    <span>朗读语速 (<span id="nb-tts-rate-display">1.00x</span>)</span>
+                                    <input id="nb-tts-rate-slider" class="nb-tts-slider" type="range" min="0.75" max="2" step="0.05" value="1" oninput="handleNotebookTtsRateSlider(this.value)">
+                                </label>
+                                <div class="nb-tts-switch-row">
+                                    <div class="nb-tts-switch-copy">
+                                        <span class="nb-tts-switch-label">单段循环朗读</span>
+                                        <span class="nb-tts-switch-desc">反复循环当前段落，直到手动停止</span>
+                                    </div>
+                                    <button type="button" id="nb-tts-loop-switch" class="nb-hero-switch" role="switch" aria-checked="false" onclick="toggleNotebookTtsOption('loop')"></button>
+                                </div>
+                                <div class="nb-tts-switch-row">
+                                    <div class="nb-tts-switch-copy">
+                                        <span class="nb-tts-switch-label">朗读完自动连读下一段</span>
+                                        <span class="nb-tts-switch-desc">适合听背磨耳朵场景，自动顺序播报</span>
+                                    </div>
+                                    <button type="button" id="nb-tts-auto-switch" class="nb-hero-switch" role="switch" aria-checked="true" onclick="toggleNotebookTtsOption('autoNext')"></button>
+                                </div>
+                                <div class="nb-tts-settings-foot">
+                                    <span class="nb-tts-tip">可立即试听当前朗读配置</span>
+                                    <button type="button" class="nb-tts-preview-btn" onclick="previewNotebookTtsVoice()">
+                                        <i class="fas fa-volume-up" aria-hidden="true"></i><span>试听效果</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                         <div class="notebook-footer">
@@ -9436,6 +9559,7 @@
         const AI_API_KEY_STORAGE_KEY = 'study_ai_api_key';
         const STUDY_PUSH_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-push`;
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
+        const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
         const BUILD_TAG = 'notebook-inline-markdown-2026-11-01-v1';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
@@ -13069,49 +13193,149 @@
             return [...parts, ...segments];
         }
 
+        const NEURAL_TTS_VOICES = [
+            { id: 'zh-CN-XiaoxiaoNeural', label: '晓晓 · 温暖自然女声（推荐）' },
+            { id: 'zh-CN-YunxiNeural', label: '云希 · 沉稳清晰男声' },
+            { id: 'zh-CN-YunyangNeural', label: '云扬 · 专业新闻播音' },
+            { id: 'zh-CN-XiaoyiNeural', label: '晓伊 · 活泼轻快女声' },
+            { id: 'zh-CN-YunjianNeural', label: '云健 · 浑厚解说男声' },
+            { id: 'zh-CN-YunxiaNeural', label: '云夏 · 少年清脆男声' },
+            { id: 'en-US-JennyNeural', label: 'Jenny · English Neural' }
+        ];
+
         function loadNotebookTtsConfig() {
-            const def = { engine: 'auto', voice: 'zh-CN-XiaoxiaoNeural', rate: 1.0, azureRegion: '', azureKey: '' };
+            const def = {
+                engine: 'neural',
+                voice: 'zh-CN-XiaoxiaoNeural',
+                browserVoice: '',
+                rate: 1.0,
+                loop: false,
+                autoNext: true
+            };
             try {
                 const saved = JSON.parse(localStorage.getItem('study_notebook_tts_config') || 'null');
-                return { ...def, ...(saved || {}) };
+                const merged = { ...def, ...(saved || {}) };
+                if (merged.engine !== 'neural' && merged.engine !== 'browser') merged.engine = 'neural';
+                return merged;
             } catch (_) {
                 return def;
+            }
+        }
+
+        function persistNotebookTtsConfig(patch) {
+            const next = { ...loadNotebookTtsConfig(), ...(patch || {}) };
+            try { localStorage.setItem('study_notebook_tts_config', JSON.stringify(next)); } catch (_) {}
+            return next;
+        }
+
+        function getSortedBrowserVoices() {
+            const voices = window.speechSynthesis?.getVoices?.() || [];
+            return [...voices].sort((a, b) => {
+                const score = v => {
+                    const name = (v.name || '').toLowerCase();
+                    const lang = (v.lang || '').toLowerCase();
+                    let s = 0;
+                    if (lang.startsWith('zh')) s += 60;
+                    else if (lang.startsWith('en')) s += 20;
+                    if (name.includes('microsoft')) s += 35;
+                    if (name.includes('natural') || name.includes('online') || name.includes('neural') || name.includes('siri') || name.includes('enhanced') || name.includes('premium')) s += 30;
+                    return s;
+                };
+                return score(b) - score(a);
+            });
+        }
+
+        function populateNotebookTtsVoiceSelect(cfg) {
+            const voiceEl = document.getElementById('nb-tts-voice-select');
+            const labelEl = document.getElementById('nb-tts-voice-field-label');
+            if (!voiceEl) return;
+            if (cfg.engine === 'neural') {
+                if (labelEl) labelEl.textContent = '神经网络超拟真音色';
+                voiceEl.innerHTML = NEURAL_TTS_VOICES.map(v =>
+                    `<option value="${escapeHtml(v.id)}">${escapeHtml(v.label)}</option>`
+                ).join('');
+                voiceEl.value = NEURAL_TTS_VOICES.some(v => v.id === cfg.voice) ? cfg.voice : 'zh-CN-XiaoxiaoNeural';
+            } else {
+                if (labelEl) labelEl.textContent = '系统可用人声';
+                const voices = getSortedBrowserVoices();
+                if (!voices.length) {
+                    voiceEl.innerHTML = '<option value="">默认系统语音</option>';
+                    return;
+                }
+                voiceEl.innerHTML = voices.map(v =>
+                    `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
+                ).join('');
+                const matched = voices.find(v => v.name === cfg.browserVoice) || voices[0];
+                if (matched) voiceEl.value = matched.name;
             }
         }
 
         function syncNotebookTtsSettingsUI() {
             const cfg = loadNotebookTtsConfig();
             const engineEl = document.getElementById('nb-tts-engine-select');
-            const voiceEl = document.getElementById('nb-tts-voice-select');
-            const regionEl = document.getElementById('nb-tts-azure-region');
-            const keyEl = document.getElementById('nb-tts-azure-key');
-            const azureFields = document.getElementById('nb-tts-azure-fields');
+            const sliderEl = document.getElementById('nb-tts-rate-slider');
+            const rateDisplay = document.getElementById('nb-tts-rate-display');
             const rateBtn = document.getElementById('nb-tts-rate-btn');
+            const loopSw = document.getElementById('nb-tts-loop-switch');
+            const autoSw = document.getElementById('nb-tts-auto-switch');
             if (engineEl) engineEl.value = cfg.engine;
-            if (voiceEl) voiceEl.value = cfg.voice;
-            if (regionEl) regionEl.value = cfg.azureRegion || '';
-            if (keyEl) keyEl.value = cfg.azureKey || '';
-            if (azureFields) azureFields.style.display = cfg.engine === 'azure' ? 'flex' : 'none';
+            populateNotebookTtsVoiceSelect(cfg);
             notebookTtsState.rate = Number(cfg.rate) || 1.0;
+            if (sliderEl) sliderEl.value = String(notebookTtsState.rate);
+            if (rateDisplay) rateDisplay.textContent = `${notebookTtsState.rate.toFixed(2)}x`;
             if (rateBtn) rateBtn.textContent = `${notebookTtsState.rate}x`;
+            if (loopSw) loopSw.setAttribute('aria-checked', String(!!cfg.loop));
+            if (autoSw) autoSw.setAttribute('aria-checked', String(cfg.autoNext !== false));
         }
 
-        window.saveNotebookTtsConfig = () => {
-            const cfg = {
-                engine: document.getElementById('nb-tts-engine-select')?.value || 'auto',
-                voice: document.getElementById('nb-tts-voice-select')?.value || 'zh-CN-XiaoxiaoNeural',
-                rate: notebookTtsState.rate || 1.0,
-                azureRegion: (document.getElementById('nb-tts-azure-region')?.value || '').trim(),
-                azureKey: (document.getElementById('nb-tts-azure-key')?.value || '').trim()
-            };
-            try { localStorage.setItem('study_notebook_tts_config', JSON.stringify(cfg)); } catch (_) {}
-            const azureFields = document.getElementById('nb-tts-azure-fields');
-            if (azureFields) azureFields.style.display = cfg.engine === 'azure' ? 'flex' : 'none';
+        window.handleNotebookTtsEngineChange = (engine) => {
+            const cfg = persistNotebookTtsConfig({ engine: engine === 'browser' ? 'browser' : 'neural' });
+            populateNotebookTtsVoiceSelect(cfg);
+            updateNotebookTtsBarUI();
+            if (notebookTtsState.playing && !notebookTtsState.paused) playCurrentNotebookTtsSegment();
+        };
+
+        window.handleNotebookTtsVoiceChange = (value) => {
+            const cfg = loadNotebookTtsConfig();
+            if (cfg.engine === 'neural') persistNotebookTtsConfig({ voice: value });
+            else persistNotebookTtsConfig({ browserVoice: value });
+            updateNotebookTtsBarUI();
+            if (notebookTtsState.playing && !notebookTtsState.paused) playCurrentNotebookTtsSegment();
+        };
+
+        window.handleNotebookTtsRateSlider = (value) => {
+            const rate = Math.round(Number(value) * 100) / 100 || 1.0;
+            notebookTtsState.rate = rate;
+            persistNotebookTtsConfig({ rate });
+            const rateDisplay = document.getElementById('nb-tts-rate-display');
+            if (rateDisplay) rateDisplay.textContent = `${rate.toFixed(2)}x`;
+            updateNotebookTtsBarUI();
+            if (notebookTtsState.playing && !notebookTtsState.paused) playCurrentNotebookTtsSegment();
+        };
+
+        window.toggleNotebookTtsOption = (key) => {
+            const cfg = loadNotebookTtsConfig();
+            if (key === 'loop') persistNotebookTtsConfig({ loop: !cfg.loop });
+            else if (key === 'autoNext') persistNotebookTtsConfig({ autoNext: !(cfg.autoNext !== false) });
+            syncNotebookTtsSettingsUI();
+        };
+
+        window.previewNotebookTtsVoice = () => {
+            const sample = '你好，这是微软神经网络超拟真语音试听效果，祝你备考顺利。';
+            notebookTtsState.open = true;
+            notebookTtsState.segments = [sample];
+            notebookTtsState.index = 0;
+            playCurrentNotebookTtsSegment();
         };
 
         function pickMicrosoftNeuralVoice(preferredVoiceId) {
             const voices = window.speechSynthesis?.getVoices?.() || [];
             if (!voices.length) return null;
+            const cfg = typeof loadNotebookTtsConfig === 'function' ? loadNotebookTtsConfig() : {};
+            if (cfg.engine === 'browser' && cfg.browserVoice) {
+                const exact = voices.find(v => v.name === cfg.browserVoice);
+                if (exact) return exact;
+            }
             const shortName = String(preferredVoiceId || 'zh-CN-XiaoxiaoNeural')
                 .replace(/^zh-CN-|^en-US-/, '').replace(/Neural$/i, '').toLowerCase();
             const isEn = /^en-/i.test(preferredVoiceId || '');
@@ -13145,19 +13369,16 @@
             const cur = total ? Math.min(total, notebookTtsState.index + 1) : 0;
             if (prog) prog.textContent = `${cur} / ${total}`;
             if (snippet) snippet.textContent = notebookTtsState.segments[notebookTtsState.index] || '准备朗读…';
-            if (rateBtn) rateBtn.textContent = `${notebookTtsState.rate}x`;
+            if (rateBtn) rateBtn.textContent = `${Number(notebookTtsState.rate).toFixed(2).replace(/\.00$/, '')}x`;
             if (voiceLabel) {
                 const cfg = loadNotebookTtsConfig();
-                const voiceMap = {
-                    'zh-CN-XiaoxiaoNeural': '微软晓晓 Neural',
-                    'zh-CN-YunxiNeural': '微软云希 Neural',
-                    'zh-CN-YunyangNeural': '微软云扬 Neural',
-                    'zh-CN-XiaoyiNeural': '微软晓伊 Neural',
-                    'en-US-JennyNeural': 'Microsoft Jenny Neural'
-                };
-                voiceLabel.textContent = cfg.engine === 'azure' && cfg.azureKey && cfg.azureRegion
-                    ? `${voiceMap[cfg.voice] || cfg.voice} (Azure)`
-                    : (pickMicrosoftNeuralVoice(cfg.voice)?.name?.replace(/Microsoft\s+/i, '微软 ')?.slice(0, 22) || '微软神经网络语音');
+                if (cfg.engine === 'neural') {
+                    const matched = NEURAL_TTS_VOICES.find(v => v.id === cfg.voice);
+                    voiceLabel.textContent = matched ? matched.label.split(' · ')[0] + ' · 微软神经网络' : '微软神经网络';
+                } else {
+                    const bv = pickMicrosoftNeuralVoice(cfg.voice);
+                    voiceLabel.textContent = bv ? bv.name.replace(/Microsoft\s+/i, '微软 ').slice(0, 22) : '系统语音';
+                }
             }
         }
 
@@ -13172,21 +13393,38 @@
             }
         }
 
-        async function speakSegmentWithAzure(text, cfg, token) {
-            const ratePct = `${Math.round((notebookTtsState.rate - 1) * 100)}%`;
-            const safeText = escapeHtml(text);
-            const lang = /^en-/i.test(cfg.voice) ? 'en-US' : 'zh-CN';
-            const ssml = `<speak version="1.0" xml:lang="${lang}"><voice name="${cfg.voice}"><prosody rate="${ratePct}">${safeText}</prosody></voice></speak>`;
-            const res = await fetch(`https://${encodeURIComponent(cfg.azureRegion)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+        function handleNotebookTtsSegmentDone(token) {
+            if (token !== notebookTtsState.token) return;
+            const cfg = loadNotebookTtsConfig();
+            if (cfg.loop) {
+                playCurrentNotebookTtsSegment();
+                return;
+            }
+            if (cfg.autoNext !== false && notebookTtsState.index + 1 < notebookTtsState.segments.length) {
+                notebookTtsState.index++;
+                playCurrentNotebookTtsSegment();
+            } else {
+                notebookTtsState.playing = false;
+                notebookTtsState.paused = false;
+                updateNotebookTtsBarUI();
+            }
+        }
+
+        async function speakSegmentWithEdgeNeural(text, cfg, token) {
+            const res = await fetch(STUDY_TTS_ENDPOINT, {
                 method: 'POST',
                 headers: {
-                    'Ocp-Apim-Subscription-Key': cfg.azureKey,
-                    'Content-Type': 'application/ssml+xml',
-                    'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3'
+                    'Content-Type': 'application/json',
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': `Bearer ${SUPABASE_KEY}`
                 },
-                body: ssml
+                body: JSON.stringify({
+                    text,
+                    voice: cfg.voice || 'zh-CN-XiaoxiaoNeural',
+                    rate: notebookTtsState.rate || 1.0
+                })
             });
-            if (!res.ok) throw new Error(`Azure TTS HTTP ${res.status}`);
+            if (!res.ok) throw new Error(`Edge TTS HTTP ${res.status}`);
             const blob = await res.blob();
             if (token !== notebookTtsState.token) return;
             releaseNotebookTtsAudio();
@@ -13194,17 +13432,7 @@
             const audio = new Audio(url);
             notebookTtsState.audio = audio;
             notebookTtsState.audioUrl = url;
-            audio.onended = () => {
-                if (token !== notebookTtsState.token) return;
-                if (notebookTtsState.index + 1 < notebookTtsState.segments.length) {
-                    notebookTtsState.index++;
-                    playCurrentNotebookTtsSegment();
-                } else {
-                    notebookTtsState.playing = false;
-                    notebookTtsState.paused = false;
-                    updateNotebookTtsBarUI();
-                }
-            };
+            audio.onended = () => handleNotebookTtsSegmentDone(token);
             audio.onerror = () => {
                 if (token !== notebookTtsState.token) return;
                 notebookTtsState.playing = false;
@@ -13230,17 +13458,7 @@
                 utter.lang = /^en-/i.test(cfg.voice) ? 'en-US' : 'zh-CN';
             }
             utter.rate = notebookTtsState.rate || 1.0;
-            utter.onend = () => {
-                if (token !== notebookTtsState.token) return;
-                if (notebookTtsState.index + 1 < notebookTtsState.segments.length) {
-                    notebookTtsState.index++;
-                    playCurrentNotebookTtsSegment();
-                } else {
-                    notebookTtsState.playing = false;
-                    notebookTtsState.paused = false;
-                    updateNotebookTtsBarUI();
-                }
-            };
+            utter.onend = () => handleNotebookTtsSegmentDone(token);
             utter.onerror = () => {
                 if (token !== notebookTtsState.token) return;
                 notebookTtsState.playing = false;
@@ -13249,6 +13467,7 @@
             window.speechSynthesis.speak(utter);
         }
 
+        let notebookTtsFallbackNotified = false;
         async function playCurrentNotebookTtsSegment() {
             const text = notebookTtsState.segments[notebookTtsState.index];
             if (!text) {
@@ -13261,16 +13480,25 @@
             notebookTtsState.paused = false;
             updateNotebookTtsBarUI();
             const cfg = loadNotebookTtsConfig();
-            if (cfg.engine === 'azure' && cfg.azureKey && cfg.azureRegion) {
+            if (cfg.engine === 'neural') {
                 try {
-                    await speakSegmentWithAzure(text, cfg, token);
+                    await speakSegmentWithEdgeNeural(text, cfg, token);
                     return;
                 } catch (err) {
                     if (token !== notebookTtsState.token) return;
-                    showToast('Azure 语音连接失败，已自动回退到浏览器语音');
+                    if (!notebookTtsFallbackNotified) {
+                        notebookTtsFallbackNotified = true;
+                        showToast('云端微软语音服务暂不可用，已自动切换为系统语音');
+                    }
                 }
             }
             speakSegmentWithBrowser(text, cfg, token);
+        }
+
+        if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
+            window.speechSynthesis.addEventListener('voiceschanged', () => {
+                if (notebookTtsState.open) syncNotebookTtsSettingsUI();
+            });
         }
 
         function startNotebookTts(segments) {
@@ -13327,7 +13555,8 @@
             const rates = [0.8, 1.0, 1.25, 1.5, 1.75, 2.0];
             const idx = rates.indexOf(notebookTtsState.rate);
             notebookTtsState.rate = rates[(idx + 1) % rates.length];
-            window.saveNotebookTtsConfig();
+            persistNotebookTtsConfig({ rate: notebookTtsState.rate });
+            syncNotebookTtsSettingsUI();
             updateNotebookTtsBarUI();
             if (notebookTtsState.playing && !notebookTtsState.paused) {
                 playCurrentNotebookTtsSegment();
