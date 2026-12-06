@@ -132,7 +132,27 @@ async function writeAll(conn: Deno.TlsConn, data: Uint8Array) {
   }
 }
 
-async function synthesizeEdgeTls(text: string, voice: string, rate: number): Promise<Uint8Array> {
+interface WordBoundary {
+  t: number;
+  d: number;
+  text: string;
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function synthesizeEdgeTls(
+  text: string,
+  voice: string,
+  rate: number,
+  withTimings = false
+): Promise<{ audio: Uint8Array; boundaries: WordBoundary[] }> {
   const secMsGec = await generateSecMsGec();
   const connId = randomHex(16);
   const reqId = randomHex(16);
@@ -193,7 +213,7 @@ async function synthesizeEdgeTls(text: string, voice: string, rate: number): Pro
     await writeAll(
       conn,
       encodeWsTextFrame(
-        `Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`
+        `Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"${withTimings ? "true" : "false"}"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`
       )
     );
     await writeAll(
@@ -203,6 +223,7 @@ async function synthesizeEdgeTls(text: string, voice: string, rate: number): Pro
 
     // Read WebSocket frames until Path:turn.end
     const audioChunks: Uint8Array[] = [];
+    const boundaries: WordBoundary[] = [];
     const decoder = new TextDecoder();
     while (true) {
       while (buf.length < 2) {
@@ -235,6 +256,23 @@ async function synthesizeEdgeTls(text: string, voice: string, rate: number): Pro
       if (opcode === 0x8) break; // close
       if (opcode === 0x1) {
         const msg = decoder.decode(payload);
+        if (withTimings && msg.includes("Path:audio.metadata")) {
+          const jsonStart = msg.indexOf("\r\n\r\n");
+          if (jsonStart !== -1) {
+            try {
+              const meta = JSON.parse(msg.slice(jsonStart + 4));
+              for (const item of meta?.Metadata || []) {
+                if (item?.Type === "WordBoundary" && item?.Data?.text?.Text) {
+                  boundaries.push({
+                    t: Math.round(Number(item.Data.Offset || 0) / 10000),
+                    d: Math.round(Number(item.Data.Duration || 0) / 10000),
+                    text: String(item.Data.text.Text),
+                  });
+                }
+              }
+            } catch (_) {}
+          }
+        }
         if (msg.includes("Path:turn.end")) break;
       } else if (opcode === 0x2) {
         const idx = findBytes(payload, audioDelim);
@@ -253,7 +291,7 @@ async function synthesizeEdgeTls(text: string, voice: string, rate: number): Pro
       out.set(c, pos);
       pos += c.byteLength;
     }
-    return out;
+    return { audio: out, boundaries };
   } finally {
     try { conn.close(); } catch (_) {}
   }
@@ -301,7 +339,21 @@ Deno.serve(async (req) => {
     const rateNum = Number(body?.rate);
     const rate = Number.isFinite(rateNum) ? Math.min(2, Math.max(0.5, rateNum)) : 1;
 
-    const audio = await synthesizeEdgeTls(text, voice, rate);
+    const withTimings = Boolean(body?.withTimings);
+    const { audio, boundaries } = await synthesizeEdgeTls(text, voice, rate, withTimings);
+    if (withTimings) {
+      return new Response(
+        JSON.stringify({ audioBase64: uint8ToBase64(audio), boundaries }),
+        {
+          status: 200,
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=3600",
+          },
+        }
+      );
+    }
     return new Response(audio, {
       status: 200,
       headers: {

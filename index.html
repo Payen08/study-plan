@@ -6865,6 +6865,36 @@
             animation: nbTtsFlash 1.6s ease-out;
         }
 
+        /* Live TTS Reading Highlight (CSS Custom Highlight API — zero DOM mutation) */
+        ::highlight(nb-tts-seg) {
+            background-color: rgba(0, 111, 238, 0.08);
+        }
+
+        ::highlight(nb-tts-word) {
+            background-color: rgba(0, 111, 238, 0.26);
+            color: #004493;
+        }
+
+        body.dark-mode ::highlight(nb-tts-seg) {
+            background-color: rgba(96, 165, 250, 0.14);
+        }
+
+        body.dark-mode ::highlight(nb-tts-word) {
+            background-color: rgba(96, 165, 250, 0.36);
+            color: #eff6ff;
+        }
+
+        .nb-tts-reading-block {
+            background: rgba(0, 111, 238, 0.07);
+            border-radius: 8px;
+            box-shadow: -6px 0 0 rgba(0, 111, 238, 0.07), 6px 0 0 rgba(0, 111, 238, 0.07);
+        }
+
+        body.dark-mode .nb-tts-reading-block {
+            background: rgba(96, 165, 250, 0.12);
+            box-shadow: -6px 0 0 rgba(96, 165, 250, 0.12), 6px 0 0 rgba(96, 165, 250, 0.12);
+        }
+
         .nb-tts-meta {
             display: flex;
             align-items: center;
@@ -14096,7 +14126,25 @@
             }
         }
 
+        function clearNotebookTtsHighlight() {
+            if (notebookTtsState.rafId && typeof cancelAnimationFrame === 'function') {
+                cancelAnimationFrame(notebookTtsState.rafId);
+            }
+            notebookTtsState.rafId = null;
+            if (typeof CSS !== 'undefined' && CSS.highlights) {
+                try {
+                    CSS.highlights.delete('nb-tts-seg');
+                    CSS.highlights.delete('nb-tts-word');
+                } catch (_) {}
+            }
+            if (notebookTtsState.activeBlockEl) {
+                notebookTtsState.activeBlockEl.classList.remove('nb-tts-reading-block');
+                notebookTtsState.activeBlockEl = null;
+            }
+        }
+
         function releaseNotebookTtsAudio() {
+            clearNotebookTtsHighlight();
             if (notebookTtsState.audio) {
                 try { notebookTtsState.audio.pause(); notebookTtsState.audio.src = ''; } catch (_) {}
                 notebookTtsState.audio = null;
@@ -14105,6 +14153,163 @@
                 try { URL.revokeObjectURL(notebookTtsState.audioUrl); } catch (_) {}
                 notebookTtsState.audioUrl = null;
             }
+        }
+
+        function buildDomCharMap(root) {
+            const chars = [];
+            let normStr = '';
+            if (!root || typeof document.createTreeWalker !== 'function') return { chars, normStr };
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+            let node;
+            while ((node = walker.nextNode())) {
+                const raw = node.nodeValue || '';
+                for (let i = 0; i < raw.length; ) {
+                    const cp = raw.codePointAt(i);
+                    const ch = String.fromCodePoint(cp);
+                    const len = ch.length;
+                    const cleaned = stripSpokenDecorations(ch).replace(/\s+/g, '');
+                    if (cleaned) {
+                        for (let k = 0; k < cleaned.length; k++) {
+                            chars.push({ node, start: i, end: i + len });
+                            normStr += cleaned[k];
+                        }
+                    }
+                    i += len;
+                }
+            }
+            return { chars, normStr };
+        }
+
+        function makeDomRangeFromCharMap(chars, startIdx, endIdx) {
+            if (!chars?.length || startIdx < 0 || endIdx <= startIdx || endIdx > chars.length) return null;
+            const first = chars[startIdx];
+            const last = chars[endIdx - 1];
+            if (!first || !last) return null;
+            try {
+                const range = document.createRange();
+                range.setStart(first.node, first.start);
+                range.setEnd(last.node, last.end);
+                return range;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function findNotebookTtsBlockEl(text) {
+            if (!text) return null;
+            const norm = s => stripSpokenDecorations(s).replace(/\s+/g, '');
+            const target = norm(text);
+            if (!target) return null;
+            const readTitle = document.getElementById('notebook-read-title');
+            if (readTitle && !readTitle.hidden && norm(readTitle.textContent) === target) {
+                return readTitle;
+            }
+            if (!notebookEditor || typeof notebookEditor.querySelectorAll !== 'function') return null;
+            const head = target.slice(0, Math.min(18, target.length));
+            const blocks = Array.from(notebookEditor.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, tr'));
+            let matched = blocks.find(el => norm(el.textContent).includes(target));
+            if (!matched && head.length >= 2) {
+                matched = blocks.find(el => norm(el.textContent).includes(head));
+            }
+            return matched || null;
+        }
+
+        function prepareNotebookTtsHighlight(text) {
+            clearNotebookTtsHighlight();
+            if (notebookEditMode) return null;
+            const el = findNotebookTtsBlockEl(text);
+            if (!el) return null;
+            const map = buildDomCharMap(el);
+            const target = stripSpokenDecorations(text).replace(/\s+/g, '');
+            let segStart = target ? map.normStr.indexOf(target) : -1;
+            let segEnd = segStart !== -1 ? segStart + target.length : -1;
+            if (segStart === -1 && target.length >= 4) {
+                const head = target.slice(0, Math.min(18, target.length));
+                const idx = map.normStr.indexOf(head);
+                if (idx !== -1) {
+                    segStart = idx;
+                    segEnd = Math.min(map.normStr.length, idx + target.length);
+                }
+            }
+            if (segStart === -1) {
+                segStart = 0;
+                segEnd = map.chars.length;
+            }
+            const segRange = makeDomRangeFromCharMap(map.chars, segStart, segEnd);
+            const supportsCssHighlight = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
+            if (supportsCssHighlight && segRange) {
+                try {
+                    CSS.highlights.set('nb-tts-seg', new Highlight(segRange));
+                } catch (_) {}
+            } else {
+                el.classList.add('nb-tts-reading-block');
+                notebookTtsState.activeBlockEl = el;
+            }
+            // Gently bring into view only if currently off-screen (no flashy scrolling)
+            try {
+                const rect = el.getBoundingClientRect?.();
+                const vh = window.innerHeight || 768;
+                if (rect && (rect.bottom < 72 || rect.top > vh - 110)) {
+                    el.scrollIntoView({ behavior: 'instant', block: 'nearest' });
+                }
+            } catch (_) {}
+            return { el, chars: map.chars, normStr: map.normStr, segStart, segEnd, supportsCssHighlight };
+        }
+
+        function mapWordBoundariesToRanges(boundaries, segMap) {
+            if (!Array.isArray(boundaries) || !boundaries.length || !segMap?.supportsCssHighlight) return [];
+            let cursor = segMap.segStart;
+            const mapped = [];
+            for (const b of boundaries) {
+                const word = stripSpokenDecorations(b?.text || '').replace(/\s+/g, '');
+                if (!word) continue;
+                let idx = segMap.normStr.indexOf(word, cursor);
+                if (idx === -1 || idx >= segMap.segEnd) {
+                    idx = segMap.normStr.indexOf(word, segMap.segStart);
+                }
+                if (idx !== -1 && idx < segMap.segEnd) {
+                    const end = Math.min(segMap.segEnd, idx + word.length);
+                    const range = makeDomRangeFromCharMap(segMap.chars, idx, end);
+                    if (range) {
+                        mapped.push({ t: Number(b.t) || 0, d: Number(b.d) || 120, range });
+                        cursor = end;
+                    }
+                }
+            }
+            return mapped;
+        }
+
+        function startNotebookTtsWordSync(audio, boundaries, segMap, token) {
+            const mapped = mapWordBoundariesToRanges(boundaries, segMap);
+            if (!mapped.length || typeof requestAnimationFrame !== 'function') return;
+            let lastIdx = -1;
+            const tick = () => {
+                if (token !== notebookTtsState.token || !audio || audio.ended) return;
+                if (!audio.paused) {
+                    const ms = audio.currentTime * 1000;
+                    let activeIdx = -1;
+                    for (let i = 0; i < mapped.length; i++) {
+                        if (mapped[i].t <= ms + 40) activeIdx = i;
+                        else break;
+                    }
+                    if (activeIdx !== lastIdx) {
+                        lastIdx = activeIdx;
+                        try {
+                            if (activeIdx >= 0) CSS.highlights.set('nb-tts-word', new Highlight(mapped[activeIdx].range));
+                            else CSS.highlights.delete('nb-tts-word');
+                        } catch (_) {}
+                    }
+                }
+                notebookTtsState.rafId = requestAnimationFrame(tick);
+            };
+            notebookTtsState.rafId = requestAnimationFrame(tick);
+        }
+
+        function base64ToAudioBlob(base64) {
+            const bin = atob(base64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new Blob([bytes], { type: 'audio/mpeg' });
         }
 
         function handleNotebookTtsSegmentDone(token) {
@@ -14118,6 +14323,7 @@
                 notebookTtsState.index++;
                 playCurrentNotebookTtsSegment();
             } else {
+                clearNotebookTtsHighlight();
                 notebookTtsState.playing = false;
                 notebookTtsState.paused = false;
                 updateNotebookTtsBarUI();
@@ -14145,11 +14351,20 @@
                 body: JSON.stringify({
                     text,
                     voice,
-                    rate: notebookTtsState.rate || 1.0
+                    rate: notebookTtsState.rate || 1.0,
+                    withTimings: true
                 })
             }).then(async res => {
                 if (!res.ok) throw new Error(`Edge TTS HTTP ${res.status}`);
-                return await res.blob();
+                const ct = res.headers.get('content-type') || '';
+                if (ct.includes('application/json')) {
+                    const data = await res.json();
+                    return {
+                        blob: base64ToAudioBlob(data.audioBase64 || ''),
+                        boundaries: Array.isArray(data.boundaries) ? data.boundaries : []
+                    };
+                }
+                return { blob: await res.blob(), boundaries: [] };
             }).catch(err => {
                 notebookTtsPrefetchCache.delete(key);
                 throw err;
@@ -14171,36 +14386,33 @@
         }
 
         async function speakSegmentWithEdgeNeural(text, cfg, token) {
-            const blob = await fetchEdgeNeuralBlob(text, cfg);
+            const payload = await fetchEdgeNeuralBlob(text, cfg);
             if (token !== notebookTtsState.token) return;
             prefetchUpcomingNotebookTts(cfg);
             releaseNotebookTtsAudio();
-            const url = URL.createObjectURL(blob);
+            const segMap = prepareNotebookTtsHighlight(text);
+            const url = URL.createObjectURL(payload.blob);
             const audio = new Audio(url);
             notebookTtsState.audio = audio;
             notebookTtsState.audioUrl = url;
             audio.onended = () => handleNotebookTtsSegmentDone(token);
             audio.onerror = () => {
                 if (token !== notebookTtsState.token) return;
+                clearNotebookTtsHighlight();
                 notebookTtsState.playing = false;
                 updateNotebookTtsBarUI();
             };
             await audio.play();
+            if (token === notebookTtsState.token && segMap) {
+                startNotebookTtsWordSync(audio, payload.boundaries, segMap, token);
+            }
         }
 
         window.scrollToCurrentTtsSegment = () => {
             const text = notebookTtsState.segments[notebookTtsState.index];
-            if (!text || !notebookEditor || typeof notebookEditor.querySelectorAll !== 'function') return;
-            const norm = s => String(s || '').replace(/\s+/g, '');
-            const target = norm(text);
-            const head = target.slice(0, Math.min(18, target.length));
-            const blocks = Array.from(notebookEditor.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, tr'));
-            let matched = blocks.find(el => norm(el.textContent).includes(target));
-            if (!matched && head.length >= 2) {
-                matched = blocks.find(el => norm(el.textContent).includes(head));
-            }
+            const matched = findNotebookTtsBlockEl(text);
             if (matched && typeof matched.scrollIntoView === 'function') {
-                matched.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                matched.scrollIntoView({ behavior: 'instant', block: 'center' });
                 matched.classList.remove('nb-tts-flash');
                 void matched.offsetWidth;
                 matched.classList.add('nb-tts-flash');
@@ -14216,6 +14428,7 @@
                 return;
             }
             window.speechSynthesis.cancel();
+            const segMap = prepareNotebookTtsHighlight(text);
             const utter = new SpeechSynthesisUtterance(text);
             const resolvedVoiceId = resolveNotebookTtsVoice(text, cfg.voice);
             const voice = pickMicrosoftNeuralVoice(resolvedVoiceId);
@@ -14226,9 +14439,29 @@
                 utter.lang = /^en-gb/i.test(resolvedVoiceId) ? 'en-GB' : (/^en-/i.test(resolvedVoiceId) ? 'en-US' : 'zh-CN');
             }
             utter.rate = notebookTtsState.rate || 1.0;
+            if (segMap?.supportsCssHighlight) {
+                let cursor = segMap.segStart;
+                utter.onboundary = (ev) => {
+                    if (token !== notebookTtsState.token || typeof ev.charIndex !== 'number') return;
+                    const len = Math.max(1, ev.charLength || 2);
+                    const slice = stripSpokenDecorations(text.slice(ev.charIndex, ev.charIndex + len)).replace(/\s+/g, '');
+                    if (!slice) return;
+                    let idx = segMap.normStr.indexOf(slice, cursor);
+                    if (idx === -1 || idx >= segMap.segEnd) idx = segMap.normStr.indexOf(slice, segMap.segStart);
+                    if (idx !== -1 && idx < segMap.segEnd) {
+                        const end = Math.min(segMap.segEnd, idx + slice.length);
+                        const range = makeDomRangeFromCharMap(segMap.chars, idx, end);
+                        if (range) {
+                            try { CSS.highlights.set('nb-tts-word', new Highlight(range)); } catch (_) {}
+                            cursor = end;
+                        }
+                    }
+                };
+            }
             utter.onend = () => handleNotebookTtsSegmentDone(token);
             utter.onerror = () => {
                 if (token !== notebookTtsState.token) return;
+                clearNotebookTtsHighlight();
                 notebookTtsState.playing = false;
                 updateNotebookTtsBarUI();
             };
