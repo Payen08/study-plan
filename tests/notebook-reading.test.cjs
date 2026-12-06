@@ -219,3 +219,206 @@ test('Reading blocks checkbox edits and Markdown shortcuts while keeping images 
     c.updateNoteLinkSuggest({ isContentEditable: false });
     assert.ok(c.hiddenSuggestions > 0);
 });
+
+test('Notebook modal does not close on backdrop click', () => {
+    assert.match(html, /if \(overlay\.id === 'notebook-modal'\) return;/);
+    assert.doesNotMatch(html, /else if \(id === 'notebook-modal'\) window\.closeNotebookModal\(\);/);
+});
+
+test('All-notes view shows all multidimensional notes across subjects and supports search and back navigation', () => {
+    const ids = Object.fromEntries([
+        'notebook-modal', 'notebook-modal-title', 'notebook-mobile-back', 'notebook-star-btn',
+        'notebook-folder-move-select', 'notebook-entry-list', 'notebook-note-section-label',
+        'notebook-search-input', 'notebook-search-clear', 'notebook-subject-tabs',
+        'notebook-view-grid-btn', 'notebook-view-list-btn',
+        'notebook-mode-btn', 'notebook-read-title', 'notebook-title-input',
+        'notebook-current-filter', 'notebook-current-date', 'nb-history-panel',
+        'notebook-markdown-pane', 'notebook-preview-pane', 'notebook-markdown-live',
+        'notebook-markdown-hint', 'notebook-format-select', 'notebook-markdown-source'
+    ].map(id => [id, node()]));
+    ids['notebook-entry-list'].dataset = {};
+    ids['notebook-mobile-back'].style = {};
+    ids['notebook-subject-tabs'].children = [];
+    ids['notebook-subject-tabs'].appendChild = ch => ids['notebook-subject-tabs'].children.push(ch);
+
+    const entryA = {
+        id: 'n1', title: '英语阅读技巧', content: '主旨题定位首尾段', html: '<p>主旨题定位首尾段</p>',
+        subjectType: 'english', folderId: 'f-eng', dateKey: '2026-11-1',
+        updatedAt: '2026-11-01T10:00:00.000Z', pinned: false
+    };
+    const entryB = {
+        id: 'n2', title: '设计史论述', content: '包豪斯现代主义', html: '<p>包豪斯现代主义</p>',
+        subjectType: 'design', folderId: 'f-337', dateKey: '2026-11-2',
+        updatedAt: '2026-11-02T10:00:00.000Z', pinned: true
+    };
+    const c = vm.createContext({
+        notebookEditor: node(), notebookTitleInput: ids['notebook-title-input'],
+        notebookComposeSubject: 'english', notebookCurrentFolderId: 'f-eng', notebookCurrentEntryId: null,
+        notebookCurrentDateKey: '2026-11-2', notebookMobileStep: 'all', notebookReturnStep: 'all',
+        notebookSearchQuery: '', notebookListView: 'grid', notebookEditMode: false, notebookEditorDirty: false,
+        notebookFormat: 'html', notebookPreviewTimer: null, notebookInlineEditor: null,
+        currentState: {
+            notebookEntries: { n1: entryA, n2: entryB },
+            notebookFolders: {
+                'f-eng': { id: 'f-eng', subjectType: 'english', name: '阅读笔记' },
+                'f-337': { id: 'f-337', subjectType: 'design', name: '论述题' }
+            }
+        },
+        document: {
+            body: node(),
+            getElementById: id => ids[id],
+            createElement: () => ({ className: '', textContent: '', children: [], appendChild(ch) { this.children.push(ch); }, addEventListener() {} })
+        },
+        setTimeout() {}, clearTimeout() {},
+        getCategories: () => [{ type: 'english', name: '英语' }, { type: 'design', name: '337' }],
+        getNotebookEntries: state => Object.values(state.notebookEntries || {}),
+        getNotebookEntryTitle: entry => entry.title || '无标题笔记',
+        getNotebookSubjectName: () => '337',
+        getNotebookFolderName: () => '论述题',
+        getAutoNotebookDateKey: () => '2026-11-2',
+        getDefaultNotebookFolderId: sub => `f-${sub}`,
+        ensureNotebookFolders() {}, renderNotebookFolders() {}, renderNotebookFolderMoveSelect() {},
+        renderNotebookList() { c.renderNotebookEntries(); },
+        commitNotebookDraft() {}, closeNotebookModal() { c.closed = true; },
+        escapeHtml: s => String(s), textFromHtml: s => String(s).replace(/<[^>]+>/g, ''),
+        sanitizeRichHtml: s => s
+    });
+    c.window = c;
+    for (const marker of [
+        'function renderSubjectChips(', 'function sortNotebookEntries(', 'function getAllNotebookEntries(',
+        'function getNotebookEntriesByFolder(', 'function getNotebookEntryContextLabel(',
+        'function matchesNotebookSearch(', 'function getVisibleNotebookEntries(',
+        'function syncNotebookSearchUI(', 'function applyNotebookListView(', 'window.setNotebookListView =',
+        'window.handleNotebookSearchInput =', 'window.clearNotebookSearch =',
+        'function setNotebookMobileStep(', 'window.notebookMobileBack =', 'function renderNotebookEntries(',
+        'window.selectNotebookEntry ='
+    ]) vm.runInContext(source(marker), c);
+
+    // 1. All view shows both notes across subjects (pinned first)
+    c.setNotebookMobileStep('all');
+    c.renderNotebookEntries();
+    assert.equal(ids['notebook-note-section-label'].textContent, '全部笔记 (2)');
+    assert.ok(ids['notebook-entry-list'].innerHTML.indexOf('设计史论述') < ids['notebook-entry-list'].innerHTML.indexOf('英语阅读技巧'));
+    assert.match(ids['notebook-entry-list'].innerHTML, /337 · 论述题/);
+    assert.match(ids['notebook-entry-list'].innerHTML, /英语 · 阅读笔记/);
+
+    // 2. Search filters across title, body, subject, and folder
+    c.handleNotebookSearchInput('包豪斯');
+    assert.equal(ids['notebook-modal'].classList.contains('nb-searching'), true);
+    assert.equal(ids['notebook-search-clear'].classList.contains('visible'), true);
+    assert.equal(ids['notebook-note-section-label'].textContent, '搜索结果 (1)');
+    assert.match(ids['notebook-entry-list'].innerHTML, /设计史论述/);
+    assert.doesNotMatch(ids['notebook-entry-list'].innerHTML, /英语阅读技巧/);
+
+    // 3. Clearing search restores all notes
+    c.clearNotebookSearch();
+    assert.equal(ids['notebook-modal'].classList.contains('nb-searching'), false);
+    assert.equal(ids['notebook-note-section-label'].textContent, '全部笔记 (2)');
+
+    // 4. Opening a note from 'all' and pressing back returns to 'all'
+    c.selectNotebookEntry('n2');
+    assert.equal(c.notebookMobileStep, 'editor');
+    assert.equal(c.notebookReturnStep, 'all');
+    c.notebookMobileBack();
+    assert.equal(c.notebookMobileStep, 'all');
+
+    // 5. Switching between card grid view and horizontal list view updates classes and button states
+    c.setNotebookListView('list');
+    assert.equal(ids['notebook-entry-list'].classList.contains('nb-view-list'), true);
+    assert.equal(ids['notebook-view-list-btn'].classList.contains('active'), true);
+    assert.equal(ids['notebook-view-grid-btn'].classList.contains('active'), false);
+    c.setNotebookListView('grid');
+    assert.equal(ids['notebook-entry-list'].classList.contains('nb-view-list'), false);
+    assert.equal(ids['notebook-view-grid-btn'].classList.contains('active'), true);
+});
+
+test('Calendar day note preview extracts first line from daily notes or projected multidimensional notes', () => {
+    const c = vm.createContext({
+        currentState: {
+            notes: {
+                '2026-11-1': '<p>  </p><p>今天复盘了设计史现代主义脉络</p><p>第二段内容</p>',
+                '2026-11-2': '<p><img src="a.png"></p>'
+            }
+        },
+        textFromHtml: s => String(s || '').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, ''),
+        getNotebookEntriesByDate: key => {
+            if (key === '2026-11-8') return [{ title: '芝加哥学派', content: '现代建筑先驱' }];
+            if (key === '2026-11-9') return [{ title: '洛可可', content: '' }, { title: '拉斯金', content: '' }];
+            return [];
+        }
+    });
+    for (const marker of ['function extractFirstNoteLine(', 'function getDayNotePreviewText(']) {
+        vm.runInContext(source(marker), c);
+    }
+    assert.equal(c.getDayNotePreviewText('2026-11-1'), '今天复盘了设计史现代主义脉络');
+    assert.equal(c.getDayNotePreviewText('2026-11-2'), '图片笔记');
+    assert.equal(c.getDayNotePreviewText('2026-11-8'), '芝加哥学派');
+    assert.equal(c.getDayNotePreviewText('2026-11-9'), '洛可可 · 共2篇');
+    assert.equal(c.getDayNotePreviewText('2026-11-11'), '');
+});
+
+test('ensureNotebookFolders repairs mismatched default folder subjectType and outline toggles cleanly', () => {
+    const ids = Object.fromEntries([
+        'notebook-outline-panel', 'notebook-outline-list', 'notebook-outline-btn', 'notebook-markdown-live'
+    ].map(id => [id, node()]));
+    let scrolledTo = null;
+    const headings = [
+        { tagName: 'H1', textContent: '34. 马原', scrollIntoView() { scrolledTo = 'h1'; } },
+        { tagName: 'H2', textContent: '一、辩证法', scrollIntoView() { scrolledTo = 'h2'; } }
+    ];
+    const notebookEditor = node();
+    notebookEditor.querySelectorAll = () => headings;
+
+    const c = vm.createContext({
+        notebookEditor,
+        notebookEditMode: false,
+        notebookFormat: 'markdown',
+        notebookMobileStep: 'editor',
+        notebookOutlineOpen: true,
+        notebookOutlineTargets: [],
+        currentState: {
+            notebookFolders: {
+                'folder-default-t-life': { id: 'folder-default-t-life', subjectType: 'cat-4', name: '默认笔记' }
+            },
+            notebookEntries: {
+                e1: { id: 'e1', subjectType: 't-life', folderId: 'folder-default-t-life', title: '政治分析题' }
+            }
+        },
+        document: { getElementById: id => ids[id] },
+        getCategories: () => [{ type: 't-life', name: '生活' }, { type: 'cat-4', name: '政治' }],
+        getAutoNotebookDateKey: () => '2026-11-29',
+        isNotebookMobile: () => false,
+        escapeHtml: s => String(s)
+    });
+    c.window = c;
+    for (const marker of [
+        'function getDefaultNotebookFolderId(', 'function ensureNotebookFolders(',
+        'function getNotebookFoldersBySubject(', 'function getNotebookOutlineRoot(',
+        'function renderNotebookOutline(', 'window.toggleNotebookOutline =', 'window.scrollToNotebookHeading ='
+    ]) vm.runInContext(source(marker), c);
+
+    // 1. Corrupted default folder subjectType is repaired so 生活 finds its folder
+    c.ensureNotebookFolders();
+    assert.equal(c.currentState.notebookFolders['folder-default-t-life'].subjectType, 't-life');
+    const lifeFolders = c.getNotebookFoldersBySubject('t-life');
+    assert.equal(lifeFolders.some(f => f.id === 'folder-default-t-life'), true);
+
+    // 2. Outline renders headings, toggles collapse/expand, and scrolls on click
+    c.renderNotebookOutline();
+    assert.equal(ids['notebook-outline-btn'].hidden, false);
+    assert.equal(ids['notebook-outline-panel'].hidden, false);
+    assert.match(ids['notebook-outline-list'].innerHTML, /34\. 马原/);
+    assert.match(ids['notebook-outline-list'].innerHTML, /一、辩证法/);
+    c.scrollToNotebookHeading(1);
+    assert.equal(scrolledTo, 'h2');
+    c.toggleNotebookOutline(false);
+    assert.equal(ids['notebook-outline-panel'].hidden, true);
+    c.toggleNotebookOutline(true);
+    assert.equal(ids['notebook-outline-panel'].hidden, false);
+
+    // 3. No headings hides outline automatically
+    notebookEditor.querySelectorAll = () => [];
+    c.renderNotebookOutline();
+    assert.equal(ids['notebook-outline-btn'].hidden, true);
+    assert.equal(ids['notebook-outline-panel'].hidden, true);
+});

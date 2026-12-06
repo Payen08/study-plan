@@ -47,7 +47,11 @@
         for (const folder of latestRows(tables.folders)) {
             const id = folder.legacy_id || folder.id;
             folderIds.set(folder.id, id);
-            const type = folder.subject_id ? subjectType(folder.subject_id) : (String(id).match(/cat-\d+/)?.[0] || 'cat-4');
+            const type = folder.subject_id
+                ? subjectType(folder.subject_id)
+                : (String(id).startsWith('folder-default-')
+                    ? String(id).slice('folder-default-'.length)
+                    : (String(id).match(/cat-\d+/)?.[0] || 'cat-4'));
             folderSubjects.set(folder.id, type);
             for (const year of ['2025', '2026']) state[year].notebookFolders[id] = {
                 id, name: folder.name || '笔记', subjectType: type,

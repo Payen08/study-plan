@@ -2409,11 +2409,66 @@
             cursor: zoom-in;
         }
 
-        #note-editor table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 10px 0;
-            font-size: 13px;
+        #note-editor :has(table):not(.notebook-projection):not(.projection-text),
+        .notebook-editor :has(table) {
+            display: block !important;
+            position: static !important;
+            inset: auto !important;
+            float: none !important;
+            transform: none !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            text-indent: 0 !important;
+            overflow-x: auto !important;
+        }
+
+        #note-editor table,
+        .notebook-editor table {
+            display: table !important;
+            position: static !important;
+            inset: auto !important;
+            float: none !important;
+            transform: none !important;
+            width: 100% !important;
+            min-width: 100% !important;
+            max-width: 100% !important;
+            table-layout: auto !important;
+            border-collapse: collapse !important;
+            margin: 12px 0 !important;
+            padding: 0 !important;
+            font-size: 13.5px !important;
+            line-height: 1.6 !important;
+            white-space: normal !important;
+            overflow-wrap: break-word !important;
+            word-break: normal !important;
+        }
+
+        #note-editor colgroup,
+        #note-editor col,
+        .notebook-editor colgroup,
+        .notebook-editor col {
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+        }
+
+        #note-editor thead,
+        .notebook-editor thead {
+            display: table-header-group !important;
+        }
+
+        #note-editor tbody,
+        .notebook-editor tbody {
+            display: table-row-group !important;
+        }
+
+        #note-editor tr,
+        .notebook-editor tr {
+            display: table-row !important;
+            width: auto !important;
         }
 
         #note-editor p {
@@ -2428,15 +2483,39 @@
         }
 
         #note-editor th,
-        #note-editor td {
-            border: 1px solid #cbd5e1;
-            padding: 6px;
-            text-align: left;
+        #note-editor td,
+        .notebook-editor th,
+        .notebook-editor td {
+            display: table-cell !important;
+            width: auto !important;
+            max-width: none !important;
+            min-width: 72px !important;
+            border: 1px solid #cbd5e1 !important;
+            padding: 8px 12px !important;
+            text-align: left !important;
+            vertical-align: top !important;
+            white-space: normal !important;
+            overflow-wrap: break-word !important;
+            word-break: normal !important;
         }
 
-        #note-editor th {
-            background-color: #f1f5f9;
-            font-weight: bold;
+        #note-editor th,
+        .notebook-editor th {
+            background-color: #f1f5f9 !important;
+            font-weight: 700 !important;
+            word-break: keep-all !important;
+        }
+
+        body.dark-mode #note-editor th,
+        body.dark-mode #note-editor td,
+        body.dark-mode .notebook-editor th,
+        body.dark-mode .notebook-editor td {
+            border-color: #3f3f46 !important;
+        }
+
+        body.dark-mode #note-editor th,
+        body.dark-mode .notebook-editor th {
+            background-color: #27272a !important;
         }
 
         #note-editor ul {
@@ -4717,22 +4796,35 @@
         }
 
         .notebook-editor table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13px;
+            display: table !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            table-layout: auto !important;
+            border-collapse: collapse !important;
+            margin: 12px 0 !important;
+            font-size: 13.5px;
+            line-height: 1.6;
+            white-space: normal !important;
+            overflow-wrap: break-word !important;
+            word-break: normal !important;
         }
 
         .notebook-editor th,
         .notebook-editor td {
             border: 1px solid #cbd5e1;
-            padding: 8px 10px;
+            padding: 8px 10px !important;
             text-align: left;
             vertical-align: top;
+            white-space: normal !important;
+            overflow-wrap: break-word !important;
+            word-break: normal !important;
+            min-width: 64px;
         }
 
         .notebook-editor th {
             background: #f8fafc;
             font-weight: 700;
+            word-break: keep-all;
         }
 
         .notebook-editor img {
@@ -5296,80 +5388,125 @@
         }
 
         .notebook-projection {
-            margin-top: 12px;
-            padding: 3px 8px 5px;
+            margin-top: 14px;
+            padding: 14px 16px;
             border: 1px solid #e2e8f0;
-            border-radius: 12px;
+            border-radius: 14px;
             background: #f8fafc;
             text-align: left;
-        }
-
-        .notebook-projection,
-        .notebook-projection * {
-            line-height: 1.9 !important;
+            white-space: normal;
         }
 
         .projection-head {
-            display: block;
-            font-size: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
             font-weight: 700;
             color: #64748b;
             background: transparent;
             border: 0;
             border-radius: 0;
             padding: 0;
-            margin: 0 0 8px;
+            margin: 0 0 10px;
             text-align: left;
+            line-height: 1.4;
         }
 
         .projection-text {
             color: #334155;
-            font-size: 15px;
+            font-size: 14.5px;
             font-weight: 400;
-            line-height: 1.9 !important;
+            line-height: 1.75;
             word-break: break-word;
             margin: 0;
             padding: 0;
             border-radius: 0;
             background: transparent;
             border: 0;
+            white-space: normal;
+        }
+
+        .projection-entry-title {
+            font-size: 15.5px;
+            font-weight: 750;
+            line-height: 1.45;
+            color: #1d4ed8;
+            margin: 0 0 8px;
+        }
+
+        body.dark-mode .projection-entry-title {
+            color: #60a5fa !important;
         }
 
         .projection-text > *:first-child {
-            margin-top: 0 !important;
+            margin-top: 0;
         }
 
         .projection-text > *:last-child {
-            margin-bottom: 0 !important;
+            margin-bottom: 0;
         }
 
         .projection-text p {
-            margin: 0 0 14px;
+            margin: 0 0 10px;
         }
 
-        .projection-text p:first-child,
-        .projection-text > p:first-of-type {
-            margin-top: 0 !important;
+        .projection-text :is(h1, h2, h3, h4, h5, h6) {
+            font-weight: 750;
+            line-height: 1.45;
+            margin: 14px 0 8px;
+            color: #1e293b;
         }
 
-        .projection-text * {
-            margin-top: 0 !important;
+        .projection-text h1 { font-size: 1.35em; }
+        .projection-text h2 { font-size: 1.2em; }
+        .projection-text h3 { font-size: 1.08em; }
+
+        body.dark-mode .projection-text :is(h1, h2, h3, h4, h5, h6) {
+            color: #f1f5f9 !important;
         }
 
-        .projection-text br {
-            line-height: 1.9;
-        }   
+        .projection-text :is(strong, b) {
+            font-weight: 700;
+        }
 
-        #note-editor .projection-text,
-        #note-editor .projection-text * {
-            font-size: 15px !important;
-            font-weight: 400 !important;
-            line-height: 1.9 !important;
+        .projection-text :is(ul, ol) {
+            margin: 0 0 10px;
+            padding-left: 20px;
+            list-style-position: outside;
+        }
+
+        .projection-text ul { list-style-type: disc; }
+        .projection-text ol { list-style-type: decimal; }
+        .projection-text li { margin: 3px 0; }
+        .projection-text li > :is(ul, ol) { margin: 4px 0 4px; }
+
+        .projection-text blockquote {
+            margin: 8px 0;
+            padding: 4px 12px;
+            border-left: 3px solid #cbd5e1;
+            color: #64748b;
+        }
+
+        .projection-text pre {
+            margin: 8px 0;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.05);
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .projection-text :not(pre) > code {
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: rgba(15, 23, 42, 0.06);
+            font-size: 0.9em;
         }
 
         .projection-text + .projection-text {
-            margin-top: 4px;
-            padding-top: 4px;
+            margin-top: 14px;
+            padding-top: 14px;
             border-top: 1px dashed #dbe4ee;
         }
 
@@ -5777,6 +5914,15 @@
             }
         }
 
+        body.modal-scroll-lock {
+            overflow: hidden !important;
+            overscroll-behavior: none;
+        }
+
+        #notebook-modal {
+            overscroll-behavior: contain;
+        }
+
         /* Multi-dimensional notebook: use the same staged interaction on desktop and mobile. */
         .notebook-modal {
             width: min(1240px, calc(100vw - 32px));
@@ -5784,6 +5930,7 @@
             height: min(90vh, 880px);
             max-height: 92vh;
             background: #fafafa;
+            overscroll-behavior: contain;
         }
 
         .notebook-modal .modal-header {
@@ -5833,33 +5980,41 @@
         }
 
         #notebook-modal.nb-step-editor #notebook-modal-title {
-            flex: 0 0 auto;
-            font-size: 18px;
-            font-weight: 850;
-            letter-spacing: -0.02em;
+            display: none;
         }
 
+        .notebook-subject-move-select,
         .notebook-folder-move-select {
             display: none;
             width: auto;
-            max-width: 180px;
-            height: 38px;
-            border: 1px solid #d4dce8;
-            background-color: #fff;
-            background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 9L12 15L18 9' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            max-width: 170px;
+            height: 36px;
+            border: 1px solid var(--border, #d4dce8);
+            background-color: var(--surface, #fff);
+            background-image: url("data:image/svg+xml,%3Csvg width='15' height='15' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 9L12 15L18 9' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
             background-repeat: no-repeat;
-            background-position: right 16px center;
-            background-size: 16px 16px;
-            color: #475569;
-            border-radius: 16px;
-            padding: 6px 44px 6px 13px;
-            font-size: 12px;
-            font-weight: 750;
+            background-position: right 12px center;
+            background-size: 15px 15px;
+            color: var(--foreground, #334155);
+            border-radius: 12px;
+            padding: 5px 34px 5px 12px;
+            font-size: 12.5px;
+            font-weight: 700;
             outline: none;
             appearance: none;
             -webkit-appearance: none;
+            cursor: pointer;
+            transition: border-color 0.16s ease, background-color 0.16s ease;
         }
 
+        .notebook-subject-move-select {
+            max-width: 132px;
+            background-color: var(--accent-soft, #eaf3ff);
+            border-color: color-mix(in srgb, var(--accent, #006fee) 24%, transparent);
+            color: var(--accent, #006fee);
+        }
+
+        #notebook-modal.nb-step-editor .notebook-subject-move-select,
         #notebook-modal.nb-step-editor .notebook-folder-move-select {
             display: block;
         }
@@ -5911,11 +6066,176 @@
             display: none;
         }
 
+        .notebook-editor-workspace {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            min-width: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .notebook-editor-workspace > .notebook-editor-shell {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+
         #notebook-modal.nb-reading .notebook-editor-shell {
             width: 100%;
-            max-width: 820px;
+            max-width: 1060px;
             margin-inline: auto;
-            padding-inline: clamp(16px, 4vw, 36px);
+            padding-inline: clamp(20px, 4vw, 44px);
+        }
+
+        #notebook-modal.nb-editing .notebook-editor-shell {
+            width: 100%;
+            max-width: 1060px;
+            margin-inline: auto;
+            padding-inline: clamp(20px, 4vw, 40px);
+        }
+
+        /* HeroUI Collapsible Document Outline */
+        .notebook-outline-btn[hidden] {
+            display: none !important;
+        }
+
+        .notebook-outline-btn.active {
+            background: var(--accent-soft, #e6f1fe) !important;
+            border-color: color-mix(in srgb, var(--accent, #006fee) 28%, transparent) !important;
+            color: var(--accent, #006fee) !important;
+        }
+
+        .notebook-outline-panel {
+            width: 244px;
+            flex: 0 0 244px;
+            margin: 14px 0 14px 14px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            border: 1px solid var(--border, #e8eef6);
+            border-radius: 16px;
+            background: var(--surface-secondary, #f8fafc);
+            box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.22);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+
+        .notebook-outline-panel[hidden] {
+            display: none !important;
+        }
+
+        .notebook-outline-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 14px 10px 16px;
+            border-bottom: 1px solid var(--border, #e8eef6);
+            flex: 0 0 auto;
+        }
+
+        .notebook-outline-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: var(--muted, #64748b);
+        }
+
+        .notebook-outline-close {
+            width: 28px;
+            height: 28px;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--muted, #64748b);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .notebook-outline-close:hover {
+            background: var(--surface-tertiary, #e2e8f0);
+            color: var(--foreground, #1e293b);
+        }
+
+        .notebook-outline-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            padding: 10px 10px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .notebook-outline-item {
+            width: 100%;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--foreground, #334155);
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.45;
+            text-align: left;
+            padding: 7px 10px;
+            cursor: pointer;
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .notebook-outline-item:hover {
+            background: color-mix(in srgb, var(--foreground, #0f172a) 6%, transparent);
+        }
+
+        .notebook-outline-item.active {
+            background: var(--accent-soft, #e6f1fe);
+            color: var(--accent, #006fee);
+            font-weight: 650;
+        }
+
+        .notebook-outline-item[data-level="1"] { padding-left: 10px; font-weight: 650; }
+        .notebook-outline-item[data-level="2"] { padding-left: 20px; }
+        .notebook-outline-item[data-level="3"] { padding-left: 32px; font-size: 12.5px; color: var(--muted, #64748b); }
+        .notebook-outline-item[data-level="4"] { padding-left: 42px; font-size: 12px; color: var(--muted, #64748b); }
+        .notebook-outline-item.active[data-level="3"],
+        .notebook-outline-item.active[data-level="4"] { color: var(--accent, #006fee); }
+
+        @media (max-width: 900px) {
+            .notebook-outline-panel {
+                position: absolute;
+                top: 10px;
+                left: 10px;
+                bottom: 10px;
+                right: auto;
+                margin: 0;
+                width: min(272px, 80vw);
+                border-radius: 16px;
+                z-index: 25;
+                box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.28);
+            }
+
+            .notebook-subject-move-select {
+                max-width: 92px;
+                height: 34px;
+                padding: 4px 24px 4px 10px;
+                background-position: right 8px center;
+                font-size: 12px;
+            }
         }
 
         #notebook-modal.nb-reading .notebook-editor {
@@ -8310,9 +8630,13 @@
                         <i class="fas fa-chevron-left"></i>
                     </button>
                     <div id="notebook-modal-title" class="text-lg font-bold text-slate-800 truncate">多维笔记本</div>
-                    <select id="notebook-folder-move-select" class="notebook-folder-move-select" onchange="moveNotebookEntryToFolder(this.value)" title="移动到文件夹"></select>
+                    <select id="notebook-subject-move-select" class="notebook-subject-move-select" onchange="moveNotebookEntryToSubject(this.value)" title="切换科目" aria-label="切换科目"></select>
+                    <select id="notebook-folder-move-select" class="notebook-folder-move-select" onchange="moveNotebookEntryToFolder(this.value)" title="移动到文件夹" aria-label="移动到文件夹"></select>
                 </div>
                 <div class="notebook-modal-head-actions">
+                    <button id="notebook-outline-btn" class="notebook-entry-action-btn notebook-mode-btn notebook-outline-btn" onclick="toggleNotebookOutline()" title="展开/收起大纲" aria-label="展开或收起大纲" aria-expanded="false" hidden>
+                        <i class="fas fa-list-ul" aria-hidden="true"></i><span class="notebook-mode-label">大纲</span>
+                    </button>
                     <button id="notebook-mode-btn" class="notebook-entry-action-btn notebook-mode-btn" onclick="toggleNotebookEditMode()" title="切换到编辑模式" aria-label="切换到编辑模式" aria-controls="notebook-editor">
                         <i class="fas fa-pen" aria-hidden="true"></i><span class="notebook-mode-label">编辑</span>
                     </button>
@@ -8387,18 +8711,29 @@
                             <div id="notebook-current-filter" class="text-sm font-bold text-slate-700">科目笔记</div>
                             <div id="notebook-current-date" class="notebook-note-meta"></div>
                         </div>
-                        <div class="notebook-editor-shell">
-                            <input id="notebook-title-input" class="notebook-title-input" placeholder="无标题笔记"
-                                oninput="handleNotebookComposeInput()">
-                            <h2 id="notebook-read-title" class="notebook-read-title" hidden></h2>
-                            <div class="notebook-compose-body">
-                                <div id="notebook-markdown-pane" class="notebook-markdown-pane" hidden>
-                                    <textarea id="notebook-markdown-source" hidden aria-hidden="true" tabindex="-1"></textarea>
-                                    <div id="notebook-markdown-live"></div>
+                        <div class="notebook-editor-workspace">
+                            <aside id="notebook-outline-panel" class="notebook-outline-panel" aria-label="笔记大纲" hidden>
+                                <div class="notebook-outline-head">
+                                    <span class="notebook-outline-title"><i class="fas fa-list-ul" aria-hidden="true"></i><span>大纲</span></span>
+                                    <button type="button" class="notebook-outline-close" onclick="toggleNotebookOutline(false)" title="收起大纲" aria-label="收起大纲">
+                                        <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                                    </button>
                                 </div>
-                                <div id="notebook-preview-pane" class="notebook-preview-pane">
-                                    <div id="notebook-editor" class="notebook-editor lh-normal" contenteditable="false" role="textbox" aria-label="笔记正文" aria-multiline="true" aria-readonly="true" tabindex="0"
-                                        data-placeholder="写点什么..."></div>
+                                <nav id="notebook-outline-list" class="notebook-outline-list"></nav>
+                            </aside>
+                            <div class="notebook-editor-shell">
+                                <input id="notebook-title-input" class="notebook-title-input" placeholder="无标题笔记"
+                                    oninput="handleNotebookComposeInput()">
+                                <h2 id="notebook-read-title" class="notebook-read-title" hidden></h2>
+                                <div class="notebook-compose-body">
+                                    <div id="notebook-markdown-pane" class="notebook-markdown-pane" hidden>
+                                        <textarea id="notebook-markdown-source" hidden aria-hidden="true" tabindex="-1"></textarea>
+                                        <div id="notebook-markdown-live"></div>
+                                    </div>
+                                    <div id="notebook-preview-pane" class="notebook-preview-pane">
+                                        <div id="notebook-editor" class="notebook-editor lh-normal" contenteditable="false" role="textbox" aria-label="笔记正文" aria-multiline="true" aria-readonly="true" tabindex="0"
+                                            data-placeholder="写点什么..."></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -9000,6 +9335,13 @@
                     if ((name === 'href' || name === 'src') && /^javascript:/i.test(value)) el.removeAttribute(attr.name);
                 });
             });
+            template.content.querySelectorAll('table, colgroup, col, tr, th, td').forEach(el => {
+                el.removeAttribute('width');
+                el.removeAttribute('align');
+                if (el.tagName === 'TABLE' || el.tagName === 'COLGROUP' || el.tagName === 'COL') {
+                    el.removeAttribute('style');
+                }
+            });
             return template.innerHTML;
         }
 
@@ -9089,7 +9431,7 @@
 
               if (!dailyHtml) return '';
 
-              const title = entry.title ? `<div style="font-weight:800;margin-bottom:4px;color:#1d4ed8">${escapeHtml(entry.title)}</div>` : '';
+              const title = entry.title ? `<div class="projection-entry-title">${escapeHtml(entry.title)}</div>` : '';
               return `<div class="projection-text" data-notebook-entry-id="${entry.id}" contenteditable="false">${title}${dailyHtml}</div>`;
               }).filter(Boolean).join('');
             if (!items) return '';
@@ -10679,6 +11021,10 @@
         let notebookReturnStep = 'all';
         let notebookSearchQuery = '';
         let notebookListView = (typeof localStorage !== 'undefined' && localStorage.getItem('study_notebook_list_view') === 'list') ? 'list' : 'grid';
+        let notebookOutlineOpen = (typeof localStorage !== 'undefined' && localStorage.getItem('study_notebook_outline_open') !== null)
+            ? localStorage.getItem('study_notebook_outline_open') === '1'
+            : !(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
+        let notebookOutlineTargets = [];
         let pendingNotebookSelection = null;
         let notebookAutosaveTimer = null;
         let notebookEditorDirty = false; // 追踪用户是否实际编辑过（防止误删已保存数据）
@@ -11573,11 +11919,21 @@
                         createdAt: now,
                         updatedAt: now
                     };
+                } else if (state.notebookFolders[id].subjectType !== cat.type) {
+                    state.notebookFolders[id].subjectType = cat.type;
                 }
             });
             Object.values(state.notebookEntries || {}).forEach(entry => {
                 if (!entry.subjectType) entry.subjectType = getCategories()[0]?.type || 'default';
-                if (!entry.folderId) entry.folderId = getDefaultNotebookFolderId(entry.subjectType);
+                if (!entry.folderId || !state.notebookFolders[entry.folderId]) {
+                    entry.folderId = getDefaultNotebookFolderId(entry.subjectType);
+                } else if (state.notebookFolders[entry.folderId].subjectType !== entry.subjectType) {
+                    if (entry.folderId === getDefaultNotebookFolderId(entry.subjectType)) {
+                        state.notebookFolders[entry.folderId].subjectType = entry.subjectType;
+                    } else {
+                        entry.subjectType = state.notebookFolders[entry.folderId].subjectType;
+                    }
+                }
                 if (!entry.dateKey) entry.dateKey = getAutoNotebookDateKey();
                 if (!Array.isArray(entry.linkedDateKeys)) entry.linkedDateKeys = [entry.dateKey].filter(Boolean);
                 entry.pinned = !!entry.pinned;
@@ -11716,10 +12072,21 @@
         }
 
         function renderNotebookFolderMoveSelect() {
+            const subjectSelect = document.getElementById('notebook-subject-move-select');
             const select = document.getElementById('notebook-folder-move-select');
-            if (!select) return;
             ensureNotebookFolders();
+            if (subjectSelect) {
+                const cats = getCategories();
+                subjectSelect.innerHTML = cats.map(cat =>
+                    `<option value="${escapeHtml(cat.type)}">${escapeHtml(cat.name || '未命名')}</option>`
+                ).join('');
+                if (notebookComposeSubject) subjectSelect.value = notebookComposeSubject;
+            }
+            if (!select) return;
             const folders = getNotebookFoldersBySubject(notebookComposeSubject);
+            if (folders.length && (!notebookCurrentFolderId || !folders.some(f => f.id === notebookCurrentFolderId))) {
+                notebookCurrentFolderId = folders[0].id;
+            }
             select.innerHTML = folders.map(folder =>
                 `<option value="${escapeHtml(folder.id)}">${escapeHtml(folder.name || '未命名文件夹')}</option>`
             ).join('');
@@ -11745,6 +12112,7 @@
             }
             renderNotebookFolderMoveSelect();
             syncNotebookSearchUI();
+            if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
             if (starBtn) {
                 const isPinned = !!currentState.notebookEntries?.[notebookCurrentEntryId]?.pinned;
                 starBtn.classList.toggle('active', isPinned);
@@ -11843,6 +12211,66 @@
             return `${y}-${m}-${d}`;
         }
 
+        function getNotebookOutlineRoot() {
+            const markdownEditing = notebookEditMode && notebookFormat === 'markdown';
+            return markdownEditing ? document.getElementById('notebook-markdown-live') : notebookEditor;
+        }
+
+        function renderNotebookOutline() {
+            const panel = document.getElementById('notebook-outline-panel');
+            const list = document.getElementById('notebook-outline-list');
+            const btn = document.getElementById('notebook-outline-btn');
+            if (!panel || !list || !btn) return;
+            const root = getNotebookOutlineRoot();
+            const headingNodes = (root && typeof root.querySelectorAll === 'function')
+                ? Array.from(root.querySelectorAll('h1, h2, h3, h4')).filter(el => (el.textContent || '').trim())
+                : [];
+            notebookOutlineTargets = headingNodes;
+            if (!headingNodes.length || notebookMobileStep !== 'editor') {
+                btn.hidden = true;
+                btn.classList.remove('active');
+                btn.setAttribute('aria-expanded', 'false');
+                panel.hidden = true;
+                list.innerHTML = '';
+                return;
+            }
+            btn.hidden = false;
+            const isOpen = !!notebookOutlineOpen;
+            panel.hidden = !isOpen;
+            btn.classList.toggle('active', isOpen);
+            btn.setAttribute('aria-expanded', String(isOpen));
+            list.innerHTML = headingNodes.map((el, idx) => {
+                const level = Math.min(4, Math.max(1, parseInt(String(el.tagName || 'H1').slice(1), 10) || 1));
+                const text = (el.textContent || '').trim();
+                return `<button type="button" class="notebook-outline-item${idx === 0 ? ' active' : ''}" data-level="${level}" data-outline-index="${idx}" title="${escapeHtml(text)}" onclick="scrollToNotebookHeading(${idx})">${escapeHtml(text)}</button>`;
+            }).join('');
+        }
+
+        window.toggleNotebookOutline = (forceState) => {
+            notebookOutlineOpen = typeof forceState === 'boolean' ? forceState : !notebookOutlineOpen;
+            try {
+                localStorage.setItem('study_notebook_outline_open', notebookOutlineOpen ? '1' : '0');
+            } catch (_) {}
+            renderNotebookOutline();
+        };
+
+        window.scrollToNotebookHeading = (index) => {
+            const target = notebookOutlineTargets?.[index];
+            if (!target) return;
+            if (typeof target.scrollIntoView === 'function') {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            const list = document.getElementById('notebook-outline-list');
+            if (list && typeof list.querySelectorAll === 'function') {
+                list.querySelectorAll('.notebook-outline-item').forEach((item, idx) => {
+                    item.classList.toggle('active', idx === index);
+                });
+            }
+            if (isNotebookMobile()) {
+                window.toggleNotebookOutline(false);
+            }
+        };
+
         function updateNotebookEditorMode() {
             const modal = document.getElementById('notebook-modal');
             const modeBtn = document.getElementById('notebook-mode-btn');
@@ -11870,6 +12298,7 @@
                 modeBtn.setAttribute('aria-label', modeBtn.title);
                 modeBtn.innerHTML = `<i class="fas ${notebookEditMode ? 'fa-book-open' : 'fa-pen'}" aria-hidden="true"></i><span class="notebook-mode-label">${action}</span>`;
             }
+            if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
         }
 
         function ensureNotebookInlineEditor() {
@@ -11890,6 +12319,7 @@
             clearTimeout(notebookPreviewTimer);
             if (notebookFormat !== 'markdown') return;
             notebookEditor.innerHTML = StudyMarkdown.render(document.getElementById('notebook-markdown-source').value);
+            if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
         }
 
         window.handleNotebookMarkdownInput = (value) => {
@@ -12155,6 +12585,34 @@
             setTimeout(() => notebookEditor.focus(), 0);
         };
 
+        window.moveNotebookEntryToSubject = (subjectType) => {
+            if (!subjectType) return;
+            ensureNotebookFolders();
+            const cats = getCategories();
+            if (!cats.some(cat => cat.type === subjectType)) {
+                renderNotebookFolderMoveSelect();
+                return;
+            }
+            if (notebookEditorDirty) commitNotebookDraft();
+            notebookEditorDirty = false;
+            notebookComposeSubject = subjectType;
+            const folders = getNotebookFoldersBySubject(subjectType);
+            const targetFolderId = folders[0]?.id || getDefaultNotebookFolderId(subjectType);
+            notebookCurrentFolderId = targetFolderId;
+            const entry = notebookCurrentEntryId ? currentState.notebookEntries?.[notebookCurrentEntryId] : null;
+            if (entry) {
+                entry.subjectType = subjectType;
+                entry.folderId = targetFolderId;
+                entry.updatedAt = new Date().toISOString();
+                save();
+                refresh();
+            }
+            renderSubjectChips('notebook-subject-tabs', notebookReturnStep === 'all' ? '__all__' : notebookComposeSubject, 'selectNotebookComposeSubject');
+            renderNotebookList();
+            setNotebookMobileStep('editor');
+            showToast(`已切换到「${getNotebookSubjectName()}」`);
+        };
+
         window.moveNotebookEntryToFolder = (folderId) => {
             ensureNotebookFolders();
             const targetFolder = currentState.notebookFolders?.[folderId];
@@ -12295,6 +12753,7 @@
             notebookReturnStep = 'all';
             renderSubjectChips('notebook-subject-tabs', '__all__', 'selectNotebookComposeSubject');
             document.getElementById('notebook-modal').classList.add('open');
+            document.body.classList.add('modal-scroll-lock');
             document.getElementById('nb-history-panel')?.classList.remove('open'); // 确保面板关闭
             notebookEditorDirty = false;
             notebookEditMode = false;
@@ -12309,6 +12768,7 @@
             if (notebookEditorDirty) commitNotebookDraft();
             notebookEditorDirty = false;
             document.getElementById('notebook-modal').classList.remove('open');
+            document.body.classList.remove('modal-scroll-lock');
             document.getElementById('quick-menu-fab')?.classList.remove('hidden');
         };
 
