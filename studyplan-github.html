@@ -6215,6 +6215,391 @@
         .notebook-outline-item.active[data-level="3"],
         .notebook-outline-item.active[data-level="4"] { color: var(--accent, #006fee); }
 
+        .notebook-outline-tabs {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px;
+            border-radius: 10px;
+            background: color-mix(in srgb, var(--foreground, #0f172a) 6%, transparent);
+        }
+
+        .notebook-outline-tab {
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--muted, #64748b);
+            font-size: 12px;
+            font-weight: 650;
+            padding: 4px 10px;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .notebook-outline-tab.active {
+            background: var(--surface, #fff);
+            color: var(--foreground, #0f172a);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+        }
+
+        .notebook-ann-item {
+            width: 100%;
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: 12px;
+            background: var(--surface, #fff);
+            padding: 9px 11px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-bottom: 6px;
+            transition: border-color 0.15s ease, transform 0.12s ease;
+        }
+
+        .notebook-ann-item:hover {
+            border-color: var(--accent, #006fee);
+        }
+
+        .notebook-ann-quote {
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--foreground, #1e293b);
+            padding-left: 8px;
+            border-left: 3px solid #facc15;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .notebook-ann-quote[data-color="green"] { border-left-color: #4ade80; }
+        .notebook-ann-quote[data-color="blue"] { border-left-color: #60a5fa; }
+        .notebook-ann-quote[data-color="pink"] { border-left-color: #f472b6; }
+
+        .notebook-ann-note {
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--muted, #64748b);
+            word-break: break-word;
+        }
+
+        /* Reading highlights & margin annotations */
+        .nb-hl {
+            border-radius: 4px;
+            padding: 1px 2px;
+            cursor: pointer;
+            color: inherit;
+            transition: filter 0.15s ease;
+        }
+
+        .nb-hl:hover { filter: brightness(0.95); }
+        .nb-hl-yellow { background: rgba(250, 204, 21, 0.34); }
+        .nb-hl-green { background: rgba(74, 222, 128, 0.3); }
+        .nb-hl-blue { background: rgba(96, 165, 250, 0.28); }
+        .nb-hl-pink { background: rgba(244, 114, 182, 0.28); }
+        .nb-hl[data-has-note="1"] {
+            text-decoration: underline;
+            text-decoration-style: dotted;
+            text-decoration-thickness: 1.5px;
+            text-underline-offset: 3px;
+        }
+
+        body.dark-mode .nb-hl-yellow { background: rgba(250, 204, 21, 0.24); }
+        body.dark-mode .nb-hl-green { background: rgba(74, 222, 128, 0.22); }
+        body.dark-mode .nb-hl-blue { background: rgba(96, 165, 250, 0.24); }
+        body.dark-mode .nb-hl-pink { background: rgba(244, 114, 182, 0.24); }
+
+        .nb-selection-toolbar {
+            position: fixed;
+            z-index: 120;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 8px;
+            border-radius: 14px;
+            border: 1px solid var(--border, #e2e8f0);
+            background: var(--surface, #fff);
+            box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.24);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .nb-selection-toolbar.open { display: flex; }
+
+        .nb-hl-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            border: 2px solid rgba(15, 23, 42, 0.08);
+            cursor: pointer;
+            transition: transform 0.14s ease, border-color 0.14s ease;
+        }
+
+        .nb-hl-dot:hover { transform: scale(1.12); border-color: var(--foreground, #0f172a); }
+        .nb-hl-dot[data-color="yellow"] { background: #fde047; }
+        .nb-hl-dot[data-color="green"] { background: #86efac; }
+        .nb-hl-dot[data-color="blue"] { background: #93c5fd; }
+        .nb-hl-dot[data-color="pink"] { background: #f9a8d4; }
+
+        .nb-sel-divider {
+            width: 1px;
+            height: 18px;
+            background: var(--border, #e2e8f0);
+            margin: 0 2px;
+        }
+
+        .nb-sel-action {
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--foreground, #1e293b);
+            font-size: 12.5px;
+            font-weight: 600;
+            padding: 5px 9px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+
+        .nb-sel-action:hover {
+            background: var(--accent-soft, #e6f1fe);
+            color: var(--accent, #006fee);
+        }
+
+        .nb-annotation-popover {
+            position: fixed;
+            z-index: 125;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            width: min(330px, calc(100vw - 24px));
+            padding: 14px;
+            border-radius: 16px;
+            border: 1px solid var(--border, #e2e8f0);
+            background: var(--surface, #fff);
+            box-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.28);
+        }
+
+        .nb-annotation-popover.open { display: flex; }
+
+        .nb-ann-pop-quote {
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--muted, #64748b);
+            padding: 6px 10px;
+            border-radius: 10px;
+            background: var(--surface-secondary, #f8fafc);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .nb-ann-pop-textarea {
+            width: 100%;
+            min-height: 76px;
+            padding: 9px 11px;
+            border: 1px solid var(--border, #d4dce8);
+            border-radius: 12px;
+            background: var(--surface-secondary, #f8fafc);
+            color: var(--foreground, #1e293b);
+            font-size: 13px;
+            line-height: 1.55;
+            resize: vertical;
+            outline: none;
+        }
+
+        .nb-ann-pop-textarea:focus {
+            border-color: var(--accent, #006fee);
+            background: var(--surface, #fff);
+        }
+
+        .nb-ann-pop-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .nb-ann-pop-colors {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nb-ann-pop-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nb-ann-pop-btn {
+            border: 1px solid var(--border, #d4dce8);
+            border-radius: 10px;
+            background: var(--surface, #fff);
+            color: var(--foreground, #334155);
+            font-size: 12px;
+            font-weight: 650;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+
+        .nb-ann-pop-btn.primary {
+            border-color: var(--accent, #006fee);
+            background: var(--accent, #006fee);
+            color: #fff;
+        }
+
+        .nb-ann-pop-btn.danger:hover {
+            border-color: #fecaca;
+            background: #fff5f5;
+            color: #dc2626;
+        }
+
+        /* HeroUI Floating TTS Audio Bar */
+        .notebook-tts-btn.active {
+            background: var(--accent-soft, #e6f1fe) !important;
+            border-color: color-mix(in srgb, var(--accent, #006fee) 28%, transparent) !important;
+            color: var(--accent, #006fee) !important;
+        }
+
+        .nb-tts-bar {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            margin: 0 16px 12px;
+            padding: 9px 12px;
+            border-radius: 16px;
+            border: 1px solid var(--border, #dbe6f2);
+            background: var(--surface, #fff);
+            box-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.24);
+            flex: 0 0 auto;
+            position: relative;
+        }
+
+        .nb-tts-bar.open { display: flex; }
+
+        .nb-tts-ctrl {
+            width: 34px;
+            height: 34px;
+            border-radius: 11px;
+            border: 1px solid var(--border, #dbe6f2);
+            background: var(--surface-secondary, #f8fafc);
+            color: var(--foreground, #334155);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            cursor: pointer;
+            flex: 0 0 auto;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+
+        .nb-tts-ctrl:hover {
+            background: var(--accent-soft, #e6f1fe);
+            color: var(--accent, #006fee);
+        }
+
+        .nb-tts-ctrl.primary {
+            background: var(--accent, #006fee);
+            border-color: var(--accent, #006fee);
+            color: #fff;
+        }
+
+        .nb-tts-ctrl.primary:hover {
+            filter: brightness(1.06);
+            color: #fff;
+        }
+
+        .nb-tts-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 0 4px;
+        }
+
+        .nb-tts-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            font-weight: 650;
+            color: var(--muted, #64748b);
+        }
+
+        .nb-tts-snippet {
+            font-size: 12.5px;
+            color: var(--foreground, #1e293b);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .nb-tts-pill-btn {
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border, #dbe6f2);
+            background: var(--surface-secondary, #f8fafc);
+            color: var(--foreground, #334155);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            flex: 0 0 auto;
+        }
+
+        .nb-tts-settings {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 10px);
+            width: min(320px, calc(100vw - 32px));
+            padding: 14px;
+            border-radius: 16px;
+            border: 1px solid var(--border, #dbe6f2);
+            background: var(--surface, #fff);
+            box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.28);
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 30;
+        }
+
+        .nb-tts-settings.open { display: flex; }
+
+        .nb-tts-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted, #64748b);
+        }
+
+        .nb-tts-field select,
+        .nb-tts-field input {
+            height: 36px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border, #d4dce8);
+            background: var(--surface-secondary, #f8fafc);
+            color: var(--foreground, #1e293b);
+            font-size: 12.5px;
+            outline: none;
+        }
+
+        .nb-tts-tip {
+            font-size: 11px;
+            line-height: 1.45;
+            color: var(--muted, #64748b);
+        }
+
         @media (max-width: 900px) {
             .notebook-outline-panel {
                 position: absolute;
@@ -8634,7 +9019,10 @@
                     <select id="notebook-folder-move-select" class="notebook-folder-move-select" onchange="moveNotebookEntryToFolder(this.value)" title="移动到文件夹" aria-label="移动到文件夹"></select>
                 </div>
                 <div class="notebook-modal-head-actions">
-                    <button id="notebook-outline-btn" class="notebook-entry-action-btn notebook-mode-btn notebook-outline-btn" onclick="toggleNotebookOutline()" title="展开/收起大纲" aria-label="展开或收起大纲" aria-expanded="false" hidden>
+                    <button id="notebook-tts-btn" class="notebook-entry-action-btn notebook-mode-btn notebook-tts-btn" onclick="toggleNotebookTts()" title="微软神经网络语音朗读" aria-label="朗读当前笔记">
+                        <i class="fas fa-headphones" aria-hidden="true"></i><span class="notebook-mode-label">朗读</span>
+                    </button>
+                    <button id="notebook-outline-btn" class="notebook-entry-action-btn notebook-mode-btn notebook-outline-btn" onclick="toggleNotebookOutline()" title="展开/收起大纲与批注" aria-label="展开或收起大纲与批注" aria-expanded="false" hidden>
                         <i class="fas fa-list-ul" aria-hidden="true"></i><span class="notebook-mode-label">大纲</span>
                     </button>
                     <button id="notebook-mode-btn" class="notebook-entry-action-btn notebook-mode-btn" onclick="toggleNotebookEditMode()" title="切换到编辑模式" aria-label="切换到编辑模式" aria-controls="notebook-editor">
@@ -8712,10 +9100,13 @@
                             <div id="notebook-current-date" class="notebook-note-meta"></div>
                         </div>
                         <div class="notebook-editor-workspace">
-                            <aside id="notebook-outline-panel" class="notebook-outline-panel" aria-label="笔记大纲" hidden>
+                            <aside id="notebook-outline-panel" class="notebook-outline-panel" aria-label="笔记大纲与批注" hidden>
                                 <div class="notebook-outline-head">
-                                    <span class="notebook-outline-title"><i class="fas fa-list-ul" aria-hidden="true"></i><span>大纲</span></span>
-                                    <button type="button" class="notebook-outline-close" onclick="toggleNotebookOutline(false)" title="收起大纲" aria-label="收起大纲">
+                                    <div class="notebook-outline-tabs" role="tablist">
+                                        <button type="button" id="nb-side-tab-outline" class="notebook-outline-tab active" role="tab" aria-selected="true" onclick="setNotebookSideTab('outline')">大纲</button>
+                                        <button type="button" id="nb-side-tab-notes" class="notebook-outline-tab" role="tab" aria-selected="false" onclick="setNotebookSideTab('annotations')">批注</button>
+                                    </div>
+                                    <button type="button" class="notebook-outline-close" onclick="toggleNotebookOutline(false)" title="收起侧栏" aria-label="收起侧栏">
                                         <i class="fas fa-chevron-left" aria-hidden="true"></i>
                                     </button>
                                 </div>
@@ -8735,6 +9126,51 @@
                                             data-placeholder="写点什么..."></div>
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+                        <div id="nb-tts-bar" class="nb-tts-bar" aria-label="朗读控制栏">
+                            <button type="button" class="nb-tts-ctrl" onclick="stepNotebookTts(-1)" title="上一段" aria-label="上一段"><i class="fas fa-step-backward"></i></button>
+                            <button type="button" id="nb-tts-play-btn" class="nb-tts-ctrl primary" onclick="toggleNotebookTtsPlayPause()" title="播放或暂停" aria-label="播放或暂停"><i class="fas fa-play"></i></button>
+                            <button type="button" class="nb-tts-ctrl" onclick="stepNotebookTts(1)" title="下一段" aria-label="下一段"><i class="fas fa-step-forward"></i></button>
+                            <div class="nb-tts-info">
+                                <div class="nb-tts-meta">
+                                    <span id="nb-tts-voice-label">微软神经网络语音</span>
+                                    <span id="nb-tts-progress">0 / 0</span>
+                                </div>
+                                <div id="nb-tts-snippet" class="nb-tts-snippet">准备朗读…</div>
+                            </div>
+                            <button type="button" id="nb-tts-rate-btn" class="nb-tts-pill-btn" onclick="cycleNotebookTtsRate()" title="切换倍速">1.0x</button>
+                            <button type="button" class="nb-tts-ctrl" onclick="toggleNotebookTtsSettings()" title="语音设置" aria-label="语音设置"><i class="fas fa-sliders-h"></i></button>
+                            <button type="button" class="nb-tts-ctrl" onclick="stopNotebookTts(true)" title="关闭朗读" aria-label="关闭朗读"><i class="fas fa-times"></i></button>
+                            <div id="nb-tts-settings" class="nb-tts-settings">
+                                <label class="nb-tts-field">
+                                    <span>语音引擎</span>
+                                    <select id="nb-tts-engine-select" onchange="saveNotebookTtsConfig()">
+                                        <option value="auto">自动（Edge 优先微软神经网络）</option>
+                                        <option value="azure">微软 Azure 神经网络语音 API</option>
+                                    </select>
+                                </label>
+                                <label class="nb-tts-field">
+                                    <span>微软神经网络音色</span>
+                                    <select id="nb-tts-voice-select" onchange="saveNotebookTtsConfig()">
+                                        <option value="zh-CN-XiaoxiaoNeural">晓晓（女 · 自然温暖）</option>
+                                        <option value="zh-CN-YunxiNeural">云希（男 · 沉稳清晰）</option>
+                                        <option value="zh-CN-YunyangNeural">云扬（男 · 专业播音）</option>
+                                        <option value="zh-CN-XiaoyiNeural">晓伊（女 · 活泼轻快）</option>
+                                        <option value="en-US-JennyNeural">Jenny（English Neural）</option>
+                                    </select>
+                                </label>
+                                <div id="nb-tts-azure-fields" style="display:none;flex-direction:column;gap:8px;">
+                                    <label class="nb-tts-field">
+                                        <span>Azure Speech Region（区域）</span>
+                                        <input id="nb-tts-azure-region" type="text" placeholder="例如：eastasia" oninput="saveNotebookTtsConfig()">
+                                    </label>
+                                    <label class="nb-tts-field">
+                                        <span>Azure Speech Key（仅保存在本机）</span>
+                                        <input id="nb-tts-azure-key" type="password" autocomplete="off" placeholder="填入 Azure 语音密钥" oninput="saveNotebookTtsConfig()">
+                                    </label>
+                                </div>
+                                <div id="nb-tts-engine-tip" class="nb-tts-tip">Edge 浏览器零配置自动调用微软 Online (Natural) 神经网络语音；Safari/Chrome 可配置免费 Azure 语音密钥（每月 50 万字免费）。</div>
                             </div>
                         </div>
                         <div class="notebook-footer">
@@ -8785,6 +9221,38 @@
                         <div id="nb-history-list" class="nb-history-list"></div>
                     </div>
                 </section>
+            </div>
+        </div>
+    </div>
+
+    <div id="nb-selection-toolbar" class="nb-selection-toolbar" role="toolbar" aria-label="划线高亮与朗读工具栏">
+        <button type="button" class="nb-hl-dot" data-color="yellow" title="黄色高亮" aria-label="黄色高亮" onclick="highlightNotebookSelection('yellow')"></button>
+        <button type="button" class="nb-hl-dot" data-color="green" title="绿色高亮" aria-label="绿色高亮" onclick="highlightNotebookSelection('green')"></button>
+        <button type="button" class="nb-hl-dot" data-color="blue" title="蓝色高亮" aria-label="蓝色高亮" onclick="highlightNotebookSelection('blue')"></button>
+        <button type="button" class="nb-hl-dot" data-color="pink" title="粉色高亮" aria-label="粉色高亮" onclick="highlightNotebookSelection('pink')"></button>
+        <span class="nb-sel-divider"></span>
+        <button type="button" class="nb-sel-action" onclick="annotateNotebookSelection()" title="划线做笔记">
+            <i class="fas fa-comment-dots" aria-hidden="true"></i><span>批注</span>
+        </button>
+        <button type="button" class="nb-sel-action" onclick="speakNotebookSelection()" title="朗读选中文字">
+            <i class="fas fa-volume-up" aria-hidden="true"></i><span>朗读</span>
+        </button>
+    </div>
+
+    <div id="nb-annotation-popover" class="nb-annotation-popover" role="dialog" aria-label="批注笔记">
+        <div id="nb-ann-pop-quote" class="nb-ann-pop-quote"></div>
+        <textarea id="nb-ann-pop-textarea" class="nb-ann-pop-textarea" placeholder="写下你的批注或背诵要点…"></textarea>
+        <div class="nb-ann-pop-foot">
+            <div class="nb-ann-pop-colors">
+                <button type="button" class="nb-hl-dot" data-color="yellow" title="黄色" onclick="changeActiveAnnotationColor('yellow')"></button>
+                <button type="button" class="nb-hl-dot" data-color="green" title="绿色" onclick="changeActiveAnnotationColor('green')"></button>
+                <button type="button" class="nb-hl-dot" data-color="blue" title="蓝色" onclick="changeActiveAnnotationColor('blue')"></button>
+                <button type="button" class="nb-hl-dot" data-color="pink" title="粉色" onclick="changeActiveAnnotationColor('pink')"></button>
+            </div>
+            <div class="nb-ann-pop-btns">
+                <button type="button" class="nb-ann-pop-btn" onclick="speakActiveAnnotation()" title="朗读这段"><i class="fas fa-volume-up"></i></button>
+                <button type="button" class="nb-ann-pop-btn danger" onclick="deleteActiveAnnotation()">删除</button>
+                <button type="button" class="nb-ann-pop-btn primary" onclick="saveActiveAnnotation()">保存</button>
             </div>
         </div>
     </div>
@@ -11025,6 +11493,21 @@
             ? localStorage.getItem('study_notebook_outline_open') === '1'
             : !(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
         let notebookOutlineTargets = [];
+        let notebookSideTab = 'outline';
+        let notebookPendingSelection = null;
+        let notebookActiveAnnId = null;
+        let notebookSelTimer = null;
+        const notebookTtsState = {
+            open: false,
+            playing: false,
+            paused: false,
+            segments: [],
+            index: 0,
+            rate: 1.0,
+            audio: null,
+            audioUrl: null,
+            token: 0
+        };
         let pendingNotebookSelection = null;
         let notebookAutosaveTimer = null;
         let notebookEditorDirty = false; // 追踪用户是否实际编辑过（防止误删已保存数据）
@@ -12122,7 +12605,9 @@
         }
 
         window.notebookMobileBack = () => {
+            if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
             if (notebookMobileStep === 'editor') {
+                if (typeof window.stopNotebookTts === 'function') window.stopNotebookTts(true);
                 if (notebookEditorDirty) commitNotebookDraft();
                 notebookEditorDirty = false;
                 const targetStep = (notebookReturnStep === 'all' || notebookReturnStep === 'folders') ? notebookReturnStep : 'notes';
@@ -12216,6 +12701,20 @@
             return markdownEditing ? document.getElementById('notebook-markdown-live') : notebookEditor;
         }
 
+        function getCurrentNotebookEntry() {
+            return notebookCurrentEntryId ? (currentState.notebookEntries?.[notebookCurrentEntryId] || null) : null;
+        }
+
+        function getCurrentNotebookAnnotations() {
+            const entry = getCurrentNotebookEntry();
+            return Array.isArray(entry?.annotations) ? entry.annotations : [];
+        }
+
+        window.setNotebookSideTab = (tab) => {
+            notebookSideTab = tab === 'annotations' ? 'annotations' : 'outline';
+            renderNotebookOutline();
+        };
+
         function renderNotebookOutline() {
             const panel = document.getElementById('notebook-outline-panel');
             const list = document.getElementById('notebook-outline-list');
@@ -12225,8 +12724,9 @@
             const headingNodes = (root && typeof root.querySelectorAll === 'function')
                 ? Array.from(root.querySelectorAll('h1, h2, h3, h4')).filter(el => (el.textContent || '').trim())
                 : [];
+            const annotations = (typeof getCurrentNotebookAnnotations === 'function') ? getCurrentNotebookAnnotations() : [];
             notebookOutlineTargets = headingNodes;
-            if (!headingNodes.length || notebookMobileStep !== 'editor') {
+            if ((!headingNodes.length && !annotations.length) || notebookMobileStep !== 'editor') {
                 btn.hidden = true;
                 btn.classList.remove('active');
                 btn.setAttribute('aria-expanded', 'false');
@@ -12234,16 +12734,663 @@
                 list.innerHTML = '';
                 return;
             }
+            const tabOutline = document.getElementById('nb-side-tab-outline');
+            const tabNotes = document.getElementById('nb-side-tab-notes');
+            let activeTab = (typeof notebookSideTab === 'string') ? notebookSideTab : 'outline';
+            if (activeTab === 'outline' && !headingNodes.length && annotations.length) activeTab = 'annotations';
+            if (activeTab === 'annotations' && !annotations.length && headingNodes.length) activeTab = 'outline';
+            if (tabOutline) {
+                tabOutline.classList.toggle('active', activeTab === 'outline');
+                tabOutline.setAttribute('aria-selected', String(activeTab === 'outline'));
+                tabOutline.textContent = headingNodes.length ? `大纲` : '大纲';
+            }
+            if (tabNotes) {
+                tabNotes.classList.toggle('active', activeTab === 'annotations');
+                tabNotes.setAttribute('aria-selected', String(activeTab === 'annotations'));
+                tabNotes.textContent = annotations.length ? `批注 (${annotations.length})` : '批注';
+            }
             btn.hidden = false;
             const isOpen = !!notebookOutlineOpen;
             panel.hidden = !isOpen;
             btn.classList.toggle('active', isOpen);
             btn.setAttribute('aria-expanded', String(isOpen));
-            list.innerHTML = headingNodes.map((el, idx) => {
-                const level = Math.min(4, Math.max(1, parseInt(String(el.tagName || 'H1').slice(1), 10) || 1));
-                const text = (el.textContent || '').trim();
-                return `<button type="button" class="notebook-outline-item${idx === 0 ? ' active' : ''}" data-level="${level}" data-outline-index="${idx}" title="${escapeHtml(text)}" onclick="scrollToNotebookHeading(${idx})">${escapeHtml(text)}</button>`;
-            }).join('');
+            if (activeTab === 'annotations') {
+                list.innerHTML = annotations.map(ann => `
+                    <button type="button" class="notebook-ann-item" onclick="scrollToNotebookAnnotation('${escapeHtml(ann.id)}')">
+                        <span class="notebook-ann-quote" data-color="${escapeHtml(ann.color || 'yellow')}">${escapeHtml(ann.quote || '')}</span>
+                        ${ann.note ? `<span class="notebook-ann-note">${escapeHtml(ann.note)}</span>` : ''}
+                    </button>
+                `).join('') || '<div class="nb-tts-tip" style="padding:8px;">长按或选中正文即可划线高亮、添加批注。</div>';
+            } else {
+                list.innerHTML = headingNodes.map((el, idx) => {
+                    const level = Math.min(4, Math.max(1, parseInt(String(el.tagName || 'H1').slice(1), 10) || 1));
+                    const text = (el.textContent || '').trim();
+                    return `<button type="button" class="notebook-outline-item${idx === 0 ? ' active' : ''}" data-level="${level}" data-outline-index="${idx}" title="${escapeHtml(text)}" onclick="scrollToNotebookHeading(${idx})">${escapeHtml(text)}</button>`;
+                }).join('');
+            }
+        }
+
+        window.scrollToNotebookAnnotation = (annId) => {
+            const mark = notebookEditor?.querySelector?.(`mark.nb-hl[data-ann-id="${annId}"]`);
+            if (mark && typeof mark.scrollIntoView === 'function') {
+                mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(() => openNotebookAnnotationPopover(annId, mark.getBoundingClientRect()), 220);
+            } else {
+                openNotebookAnnotationPopover(annId);
+            }
+            if (isNotebookMobile()) window.toggleNotebookOutline(false);
+        };
+
+        // ===== 阅读模式：长按/划线高亮与批注 =====
+        function unwrapNotebookHighlights(root = notebookEditor) {
+            if (!root || typeof root.querySelectorAll !== 'function') return;
+            root.querySelectorAll('mark.nb-hl').forEach(mark => {
+                const parent = mark.parentNode;
+                if (!parent) return;
+                while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+                parent.removeChild(mark);
+            });
+            if (typeof root.normalize === 'function') root.normalize();
+        }
+
+        function findAnnotationRangeInRoot(root, ann) {
+            if (!root || !ann?.quote || typeof document.createTreeWalker !== 'function') return null;
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+            const segments = [];
+            let fullText = '';
+            let node;
+            while ((node = walker.nextNode())) {
+                if (!node.nodeValue) continue;
+                const start = fullText.length;
+                fullText += node.nodeValue;
+                segments.push({ node, start, end: fullText.length });
+            }
+            if (!fullText) return null;
+            let matchStart = -1;
+            const needle = `${ann.prefix || ''}${ann.quote}${ann.suffix || ''}`;
+            if (ann.prefix || ann.suffix) {
+                const idx = fullText.indexOf(needle);
+                if (idx !== -1) matchStart = idx + (ann.prefix || '').length;
+            }
+            if (matchStart === -1) matchStart = fullText.indexOf(ann.quote);
+            if (matchStart === -1) return null;
+            const matchEnd = matchStart + ann.quote.length;
+            return { segments, matchStart, matchEnd };
+        }
+
+        function applyNotebookAnnotations() {
+            if (notebookEditMode || !notebookEditor || typeof document.createElement !== 'function') return;
+            unwrapNotebookHighlights(notebookEditor);
+            const annotations = getCurrentNotebookAnnotations();
+            if (!annotations.length) return;
+            annotations.forEach(ann => {
+                const match = findAnnotationRangeInRoot(notebookEditor, ann);
+                if (!match) return;
+                const { segments, matchStart, matchEnd } = match;
+                for (let i = segments.length - 1; i >= 0; i--) {
+                    const seg = segments[i];
+                    if (seg.end <= matchStart || seg.start >= matchEnd) continue;
+                    const localStart = Math.max(0, matchStart - seg.start);
+                    const localEnd = Math.min(seg.node.nodeValue.length, matchEnd - seg.start);
+                    if (localEnd <= localStart) continue;
+                    const range = document.createRange();
+                    range.setStart(seg.node, localStart);
+                    range.setEnd(seg.node, localEnd);
+                    const mark = document.createElement('mark');
+                    mark.className = `nb-hl nb-hl-${ann.color || 'yellow'}`;
+                    mark.dataset.annId = ann.id;
+                    mark.dataset.hasNote = ann.note ? '1' : '0';
+                    if (ann.note) mark.title = ann.note;
+                    try {
+                        range.surroundContents(mark);
+                    } catch (_) {}
+                }
+            });
+        }
+
+        function positionFloatingBox(el, rect, preferAbove = true) {
+            if (!el) return;
+            const vw = window.innerWidth || 1024;
+            const vh = window.innerHeight || 768;
+            el.style.visibility = 'hidden';
+            el.classList.add('open');
+            const w = el.offsetWidth || 260;
+            const h = el.offsetHeight || 44;
+            let left = rect ? (rect.left + rect.width / 2 - w / 2) : (vw - w) / 2;
+            left = Math.max(12, Math.min(vw - w - 12, left));
+            let top = rect
+                ? (preferAbove ? rect.top - h - 10 : rect.bottom + 10)
+                : Math.max(80, vh * 0.25);
+            if (top < 12) top = rect ? Math.min(vh - h - 12, rect.bottom + 10) : 12;
+            if (top + h > vh - 12) top = Math.max(12, vh - h - 12);
+            el.style.left = `${Math.round(left)}px`;
+            el.style.top = `${Math.round(top)}px`;
+            el.style.visibility = 'visible';
+        }
+
+        function hideNotebookSelectionPopovers() {
+            document.getElementById('nb-selection-toolbar')?.classList.remove('open');
+            document.getElementById('nb-annotation-popover')?.classList.remove('open');
+            notebookPendingSelection = null;
+            notebookActiveAnnId = null;
+        }
+
+        function captureNotebookSelection() {
+            if (notebookEditMode || notebookMobileStep !== 'editor' || !notebookEditor) return null;
+            const sel = window.getSelection?.();
+            if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+            const range = sel.getRangeAt(0);
+            if (!notebookEditor.contains(range.commonAncestorContainer)) return null;
+            const quote = sel.toString().trim();
+            if (!quote || quote.length < 1) return null;
+            const full = notebookEditor.textContent || '';
+            const idx = full.indexOf(quote);
+            const prefix = idx > 0 ? full.slice(Math.max(0, idx - 20), idx) : '';
+            const suffix = idx !== -1 ? full.slice(idx + quote.length, idx + quote.length + 20) : '';
+            const rect = range.getBoundingClientRect();
+            return { quote, prefix, suffix, rect };
+        }
+
+        function updateNotebookSelectionToolbar() {
+            const toolbar = document.getElementById('nb-selection-toolbar');
+            if (!toolbar) return;
+            const captured = captureNotebookSelection();
+            if (!captured) {
+                toolbar.classList.remove('open');
+                return;
+            }
+            notebookPendingSelection = captured;
+            document.getElementById('nb-annotation-popover')?.classList.remove('open');
+            positionFloatingBox(toolbar, captured.rect, true);
+        }
+
+        function createOrUpdateSelectionAnnotation(color, openPopover = false) {
+            const entry = getCurrentNotebookEntry();
+            const sel = notebookPendingSelection || captureNotebookSelection();
+            if (!entry || !sel?.quote) {
+                showToast('请先保存笔记后再划线高亮');
+                return null;
+            }
+            if (!Array.isArray(entry.annotations)) entry.annotations = [];
+            const now = new Date().toISOString();
+            let ann = entry.annotations.find(a => a.quote === sel.quote && a.prefix === sel.prefix);
+            if (ann) {
+                ann.color = color || ann.color || 'yellow';
+                ann.updatedAt = now;
+            } else {
+                ann = {
+                    id: `ann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    quote: sel.quote,
+                    prefix: sel.prefix || '',
+                    suffix: sel.suffix || '',
+                    color: color || 'yellow',
+                    note: '',
+                    createdAt: now,
+                    updatedAt: now
+                };
+                entry.annotations.push(ann);
+            }
+            entry.updatedAt = now;
+            save();
+            window.getSelection?.()?.removeAllRanges?.();
+            document.getElementById('nb-selection-toolbar')?.classList.remove('open');
+            applyNotebookAnnotations();
+            renderNotebookOutline();
+            if (openPopover) {
+                openNotebookAnnotationPopover(ann.id, sel.rect);
+            } else {
+                showToast('已高亮标记');
+            }
+            return ann;
+        }
+
+        window.highlightNotebookSelection = (color) => {
+            createOrUpdateSelectionAnnotation(color, false);
+        };
+
+        window.annotateNotebookSelection = () => {
+            createOrUpdateSelectionAnnotation('yellow', true);
+        };
+
+        function openNotebookAnnotationPopover(annId, rect = null) {
+            const pop = document.getElementById('nb-annotation-popover');
+            const quoteEl = document.getElementById('nb-ann-pop-quote');
+            const textarea = document.getElementById('nb-ann-pop-textarea');
+            const ann = getCurrentNotebookAnnotations().find(a => a.id === annId);
+            if (!pop || !ann) return;
+            notebookActiveAnnId = ann.id;
+            document.getElementById('nb-selection-toolbar')?.classList.remove('open');
+            if (quoteEl) quoteEl.textContent = ann.quote || '';
+            if (textarea) textarea.value = ann.note || '';
+            positionFloatingBox(pop, rect, false);
+            setTimeout(() => textarea?.focus(), 0);
+        }
+
+        window.saveActiveAnnotation = () => {
+            const entry = getCurrentNotebookEntry();
+            const ann = entry?.annotations?.find(a => a.id === notebookActiveAnnId);
+            if (!entry || !ann) return;
+            const textarea = document.getElementById('nb-ann-pop-textarea');
+            ann.note = (textarea?.value || '').trim();
+            ann.updatedAt = new Date().toISOString();
+            entry.updatedAt = ann.updatedAt;
+            save();
+            applyNotebookAnnotations();
+            renderNotebookOutline();
+            hideNotebookSelectionPopovers();
+            showToast('批注已保存');
+        };
+
+        window.changeActiveAnnotationColor = (color) => {
+            const entry = getCurrentNotebookEntry();
+            const ann = entry?.annotations?.find(a => a.id === notebookActiveAnnId);
+            if (!entry || !ann) return;
+            ann.color = color;
+            ann.updatedAt = new Date().toISOString();
+            entry.updatedAt = ann.updatedAt;
+            save();
+            applyNotebookAnnotations();
+            renderNotebookOutline();
+        };
+
+        window.deleteActiveAnnotation = () => {
+            const entry = getCurrentNotebookEntry();
+            if (!entry || !Array.isArray(entry.annotations)) return;
+            entry.annotations = entry.annotations.filter(a => a.id !== notebookActiveAnnId);
+            entry.updatedAt = new Date().toISOString();
+            save();
+            applyNotebookAnnotations();
+            renderNotebookOutline();
+            hideNotebookSelectionPopovers();
+            showToast('已删除高亮');
+        };
+
+        // ===== Markdown 微软神经网络语音朗读 (TTS) =====
+        function markdownToSpokenText(md) {
+            return String(md || '')
+                .replace(/```[\s\S]*?```/g, '\n')
+                .replace(/`([^`]+)`/g, '$1')
+                .replace(/!\[([^\]]*)\]\([^)]+\)/g, '')
+                .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                .replace(/^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*$/gm, '')
+                .replace(/\|/g, '，')
+                .replace(/^\s*#{1,6}\s+/gm, '')
+                .replace(/^\s*>\s?/gm, '')
+                .replace(/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?/gm, '')
+                .replace(/^\s*([-*_]){3,}\s*$/gm, '')
+                .replace(/\*\*([^*]+)\*\*/g, '$1')
+                .replace(/__([^_]+)__/g, '$1')
+                .replace(/\*([^*]+)\*/g, '$1')
+                .replace(/~~([^~]+)~~/g, '$1')
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/[ \t]+/g, ' ')
+                .trim();
+        }
+
+        function splitSpokenSegments(text) {
+            const out = [];
+            String(text || '').replace(/\r\n?/g, '\n').split(/\n+/).forEach(para => {
+                const clean = para.replace(/\s+/g, ' ').trim();
+                if (!clean) return;
+                if (clean.length <= 160) {
+                    out.push(clean);
+                    return;
+                }
+                const sentences = clean.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [clean];
+                let buf = '';
+                sentences.forEach(s => {
+                    if ((buf + s).length > 160 && buf) {
+                        out.push(buf.trim());
+                        buf = s;
+                    } else {
+                        buf += s;
+                    }
+                });
+                if (buf.trim()) out.push(buf.trim());
+            });
+            return out;
+        }
+
+        function extractNotebookReadableSegments(entry, editorEl = notebookEditor) {
+            const parts = [];
+            const title = (entry?.title || '').trim();
+            let bodyText = '';
+            if (entry?.format === 'markdown' && typeof entry.markdown === 'string' && entry.markdown.trim()) {
+                bodyText = markdownToSpokenText(entry.markdown);
+            } else if (entry?.html) {
+                bodyText = markdownToSpokenText(textFromHtml(entry.html));
+            } else if (editorEl) {
+                bodyText = markdownToSpokenText(editorEl.innerText || editorEl.textContent || '');
+            }
+            const segments = splitSpokenSegments(bodyText);
+            if (title && (!segments.length || !segments[0].startsWith(title))) {
+                parts.push(title);
+            }
+            return [...parts, ...segments];
+        }
+
+        function loadNotebookTtsConfig() {
+            const def = { engine: 'auto', voice: 'zh-CN-XiaoxiaoNeural', rate: 1.0, azureRegion: '', azureKey: '' };
+            try {
+                const saved = JSON.parse(localStorage.getItem('study_notebook_tts_config') || 'null');
+                return { ...def, ...(saved || {}) };
+            } catch (_) {
+                return def;
+            }
+        }
+
+        function syncNotebookTtsSettingsUI() {
+            const cfg = loadNotebookTtsConfig();
+            const engineEl = document.getElementById('nb-tts-engine-select');
+            const voiceEl = document.getElementById('nb-tts-voice-select');
+            const regionEl = document.getElementById('nb-tts-azure-region');
+            const keyEl = document.getElementById('nb-tts-azure-key');
+            const azureFields = document.getElementById('nb-tts-azure-fields');
+            const rateBtn = document.getElementById('nb-tts-rate-btn');
+            if (engineEl) engineEl.value = cfg.engine;
+            if (voiceEl) voiceEl.value = cfg.voice;
+            if (regionEl) regionEl.value = cfg.azureRegion || '';
+            if (keyEl) keyEl.value = cfg.azureKey || '';
+            if (azureFields) azureFields.style.display = cfg.engine === 'azure' ? 'flex' : 'none';
+            notebookTtsState.rate = Number(cfg.rate) || 1.0;
+            if (rateBtn) rateBtn.textContent = `${notebookTtsState.rate}x`;
+        }
+
+        window.saveNotebookTtsConfig = () => {
+            const cfg = {
+                engine: document.getElementById('nb-tts-engine-select')?.value || 'auto',
+                voice: document.getElementById('nb-tts-voice-select')?.value || 'zh-CN-XiaoxiaoNeural',
+                rate: notebookTtsState.rate || 1.0,
+                azureRegion: (document.getElementById('nb-tts-azure-region')?.value || '').trim(),
+                azureKey: (document.getElementById('nb-tts-azure-key')?.value || '').trim()
+            };
+            try { localStorage.setItem('study_notebook_tts_config', JSON.stringify(cfg)); } catch (_) {}
+            const azureFields = document.getElementById('nb-tts-azure-fields');
+            if (azureFields) azureFields.style.display = cfg.engine === 'azure' ? 'flex' : 'none';
+        };
+
+        function pickMicrosoftNeuralVoice(preferredVoiceId) {
+            const voices = window.speechSynthesis?.getVoices?.() || [];
+            if (!voices.length) return null;
+            const shortName = String(preferredVoiceId || 'zh-CN-XiaoxiaoNeural')
+                .replace(/^zh-CN-|^en-US-/, '').replace(/Neural$/i, '').toLowerCase();
+            const isEn = /^en-/i.test(preferredVoiceId || '');
+            const scored = voices.map(v => {
+                const name = (v.name || '').toLowerCase();
+                const lang = (v.lang || '').toLowerCase();
+                let score = 0;
+                if (isEn ? lang.startsWith('en') : lang.startsWith('zh')) score += 40;
+                if (name.includes('microsoft')) score += 30;
+                if (name.includes('natural') || name.includes('online') || name.includes('neural')) score += 25;
+                if (shortName && name.includes(shortName)) score += 35;
+                return { v, score };
+            }).sort((a, b) => b.score - a.score);
+            return scored[0]?.score >= 40 ? scored[0].v : voices[0];
+        }
+
+        function updateNotebookTtsBarUI() {
+            const bar = document.getElementById('nb-tts-bar');
+            const headBtn = document.getElementById('notebook-tts-btn');
+            const playBtn = document.getElementById('nb-tts-play-btn');
+            const prog = document.getElementById('nb-tts-progress');
+            const snippet = document.getElementById('nb-tts-snippet');
+            const voiceLabel = document.getElementById('nb-tts-voice-label');
+            const rateBtn = document.getElementById('nb-tts-rate-btn');
+            if (bar) bar.classList.toggle('open', notebookTtsState.open);
+            if (headBtn) headBtn.classList.toggle('active', notebookTtsState.open);
+            if (playBtn) {
+                playBtn.innerHTML = `<i class="fas ${notebookTtsState.playing && !notebookTtsState.paused ? 'fa-pause' : 'fa-play'}"></i>`;
+            }
+            const total = notebookTtsState.segments.length;
+            const cur = total ? Math.min(total, notebookTtsState.index + 1) : 0;
+            if (prog) prog.textContent = `${cur} / ${total}`;
+            if (snippet) snippet.textContent = notebookTtsState.segments[notebookTtsState.index] || '准备朗读…';
+            if (rateBtn) rateBtn.textContent = `${notebookTtsState.rate}x`;
+            if (voiceLabel) {
+                const cfg = loadNotebookTtsConfig();
+                const voiceMap = {
+                    'zh-CN-XiaoxiaoNeural': '微软晓晓 Neural',
+                    'zh-CN-YunxiNeural': '微软云希 Neural',
+                    'zh-CN-YunyangNeural': '微软云扬 Neural',
+                    'zh-CN-XiaoyiNeural': '微软晓伊 Neural',
+                    'en-US-JennyNeural': 'Microsoft Jenny Neural'
+                };
+                voiceLabel.textContent = cfg.engine === 'azure' && cfg.azureKey && cfg.azureRegion
+                    ? `${voiceMap[cfg.voice] || cfg.voice} (Azure)`
+                    : (pickMicrosoftNeuralVoice(cfg.voice)?.name?.replace(/Microsoft\s+/i, '微软 ')?.slice(0, 22) || '微软神经网络语音');
+            }
+        }
+
+        function releaseNotebookTtsAudio() {
+            if (notebookTtsState.audio) {
+                try { notebookTtsState.audio.pause(); notebookTtsState.audio.src = ''; } catch (_) {}
+                notebookTtsState.audio = null;
+            }
+            if (notebookTtsState.audioUrl) {
+                try { URL.revokeObjectURL(notebookTtsState.audioUrl); } catch (_) {}
+                notebookTtsState.audioUrl = null;
+            }
+        }
+
+        async function speakSegmentWithAzure(text, cfg, token) {
+            const ratePct = `${Math.round((notebookTtsState.rate - 1) * 100)}%`;
+            const safeText = escapeHtml(text);
+            const lang = /^en-/i.test(cfg.voice) ? 'en-US' : 'zh-CN';
+            const ssml = `<speak version="1.0" xml:lang="${lang}"><voice name="${cfg.voice}"><prosody rate="${ratePct}">${safeText}</prosody></voice></speak>`;
+            const res = await fetch(`https://${encodeURIComponent(cfg.azureRegion)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+                method: 'POST',
+                headers: {
+                    'Ocp-Apim-Subscription-Key': cfg.azureKey,
+                    'Content-Type': 'application/ssml+xml',
+                    'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3'
+                },
+                body: ssml
+            });
+            if (!res.ok) throw new Error(`Azure TTS HTTP ${res.status}`);
+            const blob = await res.blob();
+            if (token !== notebookTtsState.token) return;
+            releaseNotebookTtsAudio();
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            notebookTtsState.audio = audio;
+            notebookTtsState.audioUrl = url;
+            audio.onended = () => {
+                if (token !== notebookTtsState.token) return;
+                if (notebookTtsState.index + 1 < notebookTtsState.segments.length) {
+                    notebookTtsState.index++;
+                    playCurrentNotebookTtsSegment();
+                } else {
+                    notebookTtsState.playing = false;
+                    notebookTtsState.paused = false;
+                    updateNotebookTtsBarUI();
+                }
+            };
+            audio.onerror = () => {
+                if (token !== notebookTtsState.token) return;
+                notebookTtsState.playing = false;
+                updateNotebookTtsBarUI();
+            };
+            await audio.play();
+        }
+
+        function speakSegmentWithBrowser(text, cfg, token) {
+            if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+                showToast('当前浏览器不支持语音朗读');
+                notebookTtsState.playing = false;
+                updateNotebookTtsBarUI();
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            const voice = pickMicrosoftNeuralVoice(cfg.voice);
+            if (voice) {
+                utter.voice = voice;
+                utter.lang = voice.lang;
+            } else {
+                utter.lang = /^en-/i.test(cfg.voice) ? 'en-US' : 'zh-CN';
+            }
+            utter.rate = notebookTtsState.rate || 1.0;
+            utter.onend = () => {
+                if (token !== notebookTtsState.token) return;
+                if (notebookTtsState.index + 1 < notebookTtsState.segments.length) {
+                    notebookTtsState.index++;
+                    playCurrentNotebookTtsSegment();
+                } else {
+                    notebookTtsState.playing = false;
+                    notebookTtsState.paused = false;
+                    updateNotebookTtsBarUI();
+                }
+            };
+            utter.onerror = () => {
+                if (token !== notebookTtsState.token) return;
+                notebookTtsState.playing = false;
+                updateNotebookTtsBarUI();
+            };
+            window.speechSynthesis.speak(utter);
+        }
+
+        async function playCurrentNotebookTtsSegment() {
+            const text = notebookTtsState.segments[notebookTtsState.index];
+            if (!text) {
+                notebookTtsState.playing = false;
+                updateNotebookTtsBarUI();
+                return;
+            }
+            const token = ++notebookTtsState.token;
+            notebookTtsState.playing = true;
+            notebookTtsState.paused = false;
+            updateNotebookTtsBarUI();
+            const cfg = loadNotebookTtsConfig();
+            if (cfg.engine === 'azure' && cfg.azureKey && cfg.azureRegion) {
+                try {
+                    await speakSegmentWithAzure(text, cfg, token);
+                    return;
+                } catch (err) {
+                    if (token !== notebookTtsState.token) return;
+                    showToast('Azure 语音连接失败，已自动回退到浏览器语音');
+                }
+            }
+            speakSegmentWithBrowser(text, cfg, token);
+        }
+
+        function startNotebookTts(segments) {
+            if (!segments || !segments.length) {
+                showToast('这篇笔记还没有可朗读的文字');
+                return;
+            }
+            syncNotebookTtsSettingsUI();
+            notebookTtsState.open = true;
+            notebookTtsState.segments = segments;
+            notebookTtsState.index = 0;
+            playCurrentNotebookTtsSegment();
+        }
+
+        window.toggleNotebookTts = () => {
+            if (notebookTtsState.open) {
+                window.stopNotebookTts(true);
+                return;
+            }
+            const entry = getCurrentNotebookEntry();
+            const segments = extractNotebookReadableSegments(entry, notebookEditor);
+            startNotebookTts(segments);
+        };
+
+        window.toggleNotebookTtsPlayPause = () => {
+            if (!notebookTtsState.segments.length) {
+                const segments = extractNotebookReadableSegments(getCurrentNotebookEntry(), notebookEditor);
+                startNotebookTts(segments);
+                return;
+            }
+            if (notebookTtsState.playing && !notebookTtsState.paused) {
+                notebookTtsState.paused = true;
+                if (notebookTtsState.audio) notebookTtsState.audio.pause();
+                else window.speechSynthesis?.pause?.();
+                updateNotebookTtsBarUI();
+            } else if (notebookTtsState.paused) {
+                notebookTtsState.paused = false;
+                if (notebookTtsState.audio) notebookTtsState.audio.play();
+                else window.speechSynthesis?.resume?.();
+                updateNotebookTtsBarUI();
+            } else {
+                playCurrentNotebookTtsSegment();
+            }
+        };
+
+        window.stepNotebookTts = (delta) => {
+            if (!notebookTtsState.segments.length) return;
+            const next = Math.max(0, Math.min(notebookTtsState.segments.length - 1, notebookTtsState.index + delta));
+            notebookTtsState.index = next;
+            playCurrentNotebookTtsSegment();
+        };
+
+        window.cycleNotebookTtsRate = () => {
+            const rates = [0.8, 1.0, 1.25, 1.5, 1.75, 2.0];
+            const idx = rates.indexOf(notebookTtsState.rate);
+            notebookTtsState.rate = rates[(idx + 1) % rates.length];
+            window.saveNotebookTtsConfig();
+            updateNotebookTtsBarUI();
+            if (notebookTtsState.playing && !notebookTtsState.paused) {
+                playCurrentNotebookTtsSegment();
+            }
+        };
+
+        window.toggleNotebookTtsSettings = () => {
+            syncNotebookTtsSettingsUI();
+            document.getElementById('nb-tts-settings')?.classList.toggle('open');
+        };
+
+        window.stopNotebookTts = (closeBar = false) => {
+            notebookTtsState.token++;
+            notebookTtsState.playing = false;
+            notebookTtsState.paused = false;
+            releaseNotebookTtsAudio();
+            try { window.speechSynthesis?.cancel?.(); } catch (_) {}
+            document.getElementById('nb-tts-settings')?.classList.remove('open');
+            if (closeBar) notebookTtsState.open = false;
+            updateNotebookTtsBarUI();
+        };
+
+        window.speakNotebookSelection = () => {
+            const sel = notebookPendingSelection || captureNotebookSelection();
+            if (!sel?.quote) return;
+            hideNotebookSelectionPopovers();
+            startNotebookTts(splitSpokenSegments(sel.quote));
+        };
+
+        window.speakActiveAnnotation = () => {
+            const ann = getCurrentNotebookAnnotations().find(a => a.id === notebookActiveAnnId);
+            if (!ann?.quote) return;
+            hideNotebookSelectionPopovers();
+            startNotebookTts(splitSpokenSegments(ann.quote));
+        };
+
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('selectionchange', () => {
+                if (notebookEditMode || notebookMobileStep !== 'editor') return;
+                clearTimeout(notebookSelTimer);
+                notebookSelTimer = setTimeout(updateNotebookSelectionToolbar, 180);
+            });
+            document.addEventListener('pointerdown', (e) => {
+                if (!e.target?.closest?.('#nb-selection-toolbar') && !e.target?.closest?.('#nb-annotation-popover') && !e.target?.closest?.('mark.nb-hl')) {
+                    document.getElementById('nb-annotation-popover')?.classList.remove('open');
+                    if (!e.target?.closest?.('#notebook-editor')) {
+                        document.getElementById('nb-selection-toolbar')?.classList.remove('open');
+                    }
+                }
+                if (!e.target?.closest?.('#nb-tts-bar')) {
+                    document.getElementById('nb-tts-settings')?.classList.remove('open');
+                }
+            });
+            notebookEditor?.addEventListener?.('mouseup', () => setTimeout(updateNotebookSelectionToolbar, 40));
+            notebookEditor?.addEventListener?.('touchend', () => setTimeout(updateNotebookSelectionToolbar, 220));
+            notebookEditor?.addEventListener?.('click', (e) => {
+                if (notebookEditMode) return;
+                const mark = e.target?.closest?.('mark.nb-hl');
+                if (mark?.dataset?.annId) {
+                    e.stopPropagation();
+                    openNotebookAnnotationPopover(mark.dataset.annId, mark.getBoundingClientRect());
+                }
+            });
         }
 
         window.toggleNotebookOutline = (forceState) => {
@@ -12298,6 +13445,14 @@
                 modeBtn.setAttribute('aria-label', modeBtn.title);
                 modeBtn.innerHTML = `<i class="fas ${notebookEditMode ? 'fa-book-open' : 'fa-pen'}" aria-hidden="true"></i><span class="notebook-mode-label">${action}</span>`;
             }
+            if (typeof applyNotebookAnnotations === 'function') {
+                if (notebookEditMode) {
+                    if (typeof unwrapNotebookHighlights === 'function') unwrapNotebookHighlights();
+                    if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
+                } else {
+                    applyNotebookAnnotations();
+                }
+            }
             if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
         }
 
@@ -12319,6 +13474,14 @@
             clearTimeout(notebookPreviewTimer);
             if (notebookFormat !== 'markdown') return;
             notebookEditor.innerHTML = StudyMarkdown.render(document.getElementById('notebook-markdown-source').value);
+            if (typeof applyNotebookAnnotations === 'function') {
+                if (notebookEditMode) {
+                    if (typeof unwrapNotebookHighlights === 'function') unwrapNotebookHighlights();
+                    if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
+                } else {
+                    applyNotebookAnnotations();
+                }
+            }
             if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
         }
 
@@ -12567,6 +13730,8 @@
         };
 
         window.selectNotebookEntry = (entryId) => {
+            if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
+            if (typeof window.stopNotebookTts === 'function') window.stopNotebookTts(true);
             if (notebookEditorDirty) commitNotebookDraft();
             notebookEditorDirty = false;
             const entry = currentState.notebookEntries?.[entryId];
@@ -12765,6 +13930,8 @@
 
         window.closeNotebookModal = () => {
             clearTimeout(notebookAutosaveTimer);
+            if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
+            if (typeof window.stopNotebookTts === 'function') window.stopNotebookTts(true);
             if (notebookEditorDirty) commitNotebookDraft();
             notebookEditorDirty = false;
             document.getElementById('notebook-modal').classList.remove('open');

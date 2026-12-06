@@ -422,3 +422,37 @@ test('ensureNotebookFolders repairs mismatched default folder subjectType and ou
     assert.equal(ids['notebook-outline-btn'].hidden, true);
     assert.equal(ids['notebook-outline-panel'].hidden, true);
 });
+
+test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neural voices', () => {
+    const c = vm.createContext({
+        notebookEditor: node(),
+        textFromHtml: s => String(s || '').replace(/<[^>]+>/g, ''),
+        window: {
+            speechSynthesis: {
+                getVoices: () => [
+                    { name: 'Tingting', lang: 'zh-CN' },
+                    { name: 'Google 普通话（中国大陆）', lang: 'zh-CN' },
+                    { name: 'Microsoft Yunxi Online (Natural) - Chinese (Mainland)', lang: 'zh-CN' },
+                    { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', lang: 'zh-CN' }
+                ]
+            }
+        }
+    });
+    for (const marker of [
+        'function markdownToSpokenText(', 'function splitSpokenSegments(',
+        'function extractNotebookReadableSegments(', 'function pickMicrosoftNeuralVoice('
+    ]) vm.runInContext(source(marker), c);
+
+    const entry = {
+        title: '马原必背',
+        format: 'markdown',
+        markdown: '# 34. 马原\n\n- **触发词**：[矛盾](https://example.com)与`发展`\n\n```js\nconsole.log(1)\n```\n\n![](img.png)\n\n> 方法论：坚持系统观念。'
+    };
+    const segments = Array.from(c.extractNotebookReadableSegments(entry));
+    assert.deepEqual(segments, ['马原必背', '34. 马原', '触发词：矛盾与发展', '方法论：坚持系统观念。']);
+
+    const xiaoxiao = c.pickMicrosoftNeuralVoice('zh-CN-XiaoxiaoNeural');
+    assert.match(xiaoxiao.name, /Microsoft Xiaoxiao Online \(Natural\)/);
+    const yunxi = c.pickMicrosoftNeuralVoice('zh-CN-YunxiNeural');
+    assert.match(yunxi.name, /Microsoft Yunxi Online \(Natural\)/);
+});
