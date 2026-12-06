@@ -13770,8 +13770,50 @@
             { id: 'zh-CN-XiaoyiNeural', label: '晓伊 · 活泼轻快女声' },
             { id: 'zh-CN-YunjianNeural', label: '云健 · 浑厚解说男声' },
             { id: 'zh-CN-YunxiaNeural', label: '云夏 · 少年清脆男声' },
-            { id: 'en-US-JennyNeural', label: 'Jenny · English Neural' }
+            { id: 'en-US-AvaMultilingualNeural', label: 'Ava · 美式自然女声（中英双语）' },
+            { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew · 美式沉稳男声（中英双语）' },
+            { id: 'en-GB-SoniaNeural', label: 'Sonia · 英式纯正女声 (UK)' },
+            { id: 'en-GB-RyanNeural', label: 'Ryan · 英式纯正男声 (UK)' },
+            { id: 'en-US-JennyNeural', label: 'Jenny · 美式清晰女声 (US)' },
+            { id: 'en-US-GuyNeural', label: 'Guy · 美式清晰男声 (US)' }
         ];
+
+        const MALE_TTS_VOICE_IDS = new Set([
+            'zh-CN-YunxiNeural',
+            'zh-CN-YunyangNeural',
+            'zh-CN-YunjianNeural',
+            'zh-CN-YunxiaNeural',
+            'en-US-AndrewMultilingualNeural',
+            'en-US-BrianMultilingualNeural',
+            'en-US-GuyNeural',
+            'en-GB-RyanNeural'
+        ]);
+
+        function resolveNotebookTtsVoice(text, preferredVoice) {
+            const baseVoice = String(preferredVoice || 'zh-CN-XiaoxiaoNeural');
+            const raw = String(text || '');
+            const cjkCount = (raw.match(/[\u4e00-\u9fff]/g) || []).length;
+            const latinCount = (raw.match(/[A-Za-z]/g) || []).length;
+            const isMale = MALE_TTS_VOICE_IDS.has(baseVoice);
+            const isEnVoice = /^en-/i.test(baseVoice);
+            const isMultilingual = /MultilingualNeural$/i.test(baseVoice);
+
+            // 中文音色遇到纯英文 / 英文为主 / 大段中英混排时，自动切换原生美式双语神经网络音色
+            if (!isEnVoice) {
+                const mostlyEnglish = latinCount >= 4 && (cjkCount === 0 || latinCount >= cjkCount * 2.5);
+                const heavyMixedEnglish = cjkCount > 0 && latinCount >= 20 && latinCount >= cjkCount * 1.2;
+                if (mostlyEnglish || heavyMixedEnglish) {
+                    return isMale ? 'en-US-AndrewMultilingualNeural' : 'en-US-AvaMultilingualNeural';
+                }
+                return baseVoice;
+            }
+
+            // 单语英文音色遇到纯中文段落时，自动切回自然中文音色
+            if (!isMultilingual && cjkCount >= 4 && latinCount < cjkCount) {
+                return isMale ? 'zh-CN-YunxiNeural' : 'zh-CN-XiaoxiaoNeural';
+            }
+            return baseVoice;
+        }
 
         function loadNotebookTtsConfig() {
             const def = {
@@ -13806,7 +13848,10 @@
                     const lang = (v.lang || '').toLowerCase();
                     let s = 0;
                     if (lang.startsWith('zh')) s += 60;
-                    else if (lang.startsWith('en')) s += 20;
+                    else if (lang === 'en-us' || lang === 'en_us') s += 32;
+                    else if (lang === 'en-gb' || lang === 'en_gb') s += 28;
+                    else if (lang.startsWith('en-in') || lang.startsWith('en_in')) s -= 30;
+                    else if (lang.startsWith('en')) s += 15;
                     if (name.includes('microsoft')) s += 35;
                     if (name.includes('natural') || name.includes('online') || name.includes('neural') || name.includes('siri') || name.includes('enhanced') || name.includes('premium')) s += 30;
                     return s;
@@ -13891,7 +13936,11 @@
         };
 
         window.previewNotebookTtsVoice = () => {
-            const sample = '你好，这是微软神经网络超拟真语音试听效果，祝你备考顺利。';
+            const cfg = loadNotebookTtsConfig();
+            const isEn = cfg.engine === 'neural' && /^en-/i.test(cfg.voice || '');
+            const sample = isEn
+                ? 'Hello, this is Microsoft Neural Voice. Wishing you the best with your studies.'
+                : '你好，这是微软神经网络超拟真语音试听效果，祝你备考顺利。';
             notebookTtsState.open = true;
             notebookTtsState.segments = [sample];
             notebookTtsState.index = 0;
@@ -13902,20 +13951,29 @@
             const voices = window.speechSynthesis?.getVoices?.() || [];
             if (!voices.length) return null;
             const cfg = typeof loadNotebookTtsConfig === 'function' ? loadNotebookTtsConfig() : {};
-            if (cfg.engine === 'browser' && cfg.browserVoice) {
+            const isEn = /^en-/i.test(preferredVoiceId || '');
+            const wantGb = /^en-gb/i.test(preferredVoiceId || '');
+            if (cfg.engine === 'browser' && cfg.browserVoice && !isEn) {
                 const exact = voices.find(v => v.name === cfg.browserVoice);
                 if (exact) return exact;
             }
             const shortName = String(preferredVoiceId || 'zh-CN-XiaoxiaoNeural')
-                .replace(/^zh-CN-|^en-US-/, '').replace(/Neural$/i, '').toLowerCase();
-            const isEn = /^en-/i.test(preferredVoiceId || '');
+                .replace(/^zh-CN-|^en-US-|^en-GB-/i, '').replace(/MultilingualNeural$|Neural$/i, '').toLowerCase();
             const scored = voices.map(v => {
                 const name = (v.name || '').toLowerCase();
-                const lang = (v.lang || '').toLowerCase();
+                const lang = (v.lang || '').toLowerCase().replace('_', '-');
                 let score = 0;
-                if (isEn ? lang.startsWith('en') : lang.startsWith('zh')) score += 40;
+                if (isEn) {
+                    if (wantGb && lang === 'en-gb') score += 65;
+                    else if (!wantGb && lang === 'en-us') score += 65;
+                    else if (lang === 'en-us' || lang === 'en-gb') score += 55;
+                    else if (lang === 'en-in' || /rishi|neerja|prabhat|heera|india/i.test(name)) score -= 40;
+                    else if (lang.startsWith('en')) score += 25;
+                } else if (lang.startsWith('zh')) {
+                    score += 50;
+                }
                 if (name.includes('microsoft')) score += 30;
-                if (name.includes('natural') || name.includes('online') || name.includes('neural')) score += 25;
+                if (name.includes('natural') || name.includes('online') || name.includes('neural') || name.includes('siri') || name.includes('enhanced') || name.includes('premium')) score += 25;
                 if (shortName && name.includes(shortName)) score += 35;
                 return { v, score };
             }).sort((a, b) => b.score - a.score);
@@ -13942,11 +14000,17 @@
             if (rateBtn) rateBtn.textContent = `${Number(notebookTtsState.rate).toFixed(2).replace(/\.00$/, '')}x`;
             if (voiceLabel) {
                 const cfg = loadNotebookTtsConfig();
+                const curText = notebookTtsState.segments[notebookTtsState.index] || '';
+                const activeVoice = resolveNotebookTtsVoice(curText, cfg.voice);
                 if (cfg.engine === 'neural') {
-                    const matched = NEURAL_TTS_VOICES.find(v => v.id === cfg.voice);
-                    voiceLabel.textContent = matched ? matched.label.split(' · ')[0] + ' · 微软神经网络' : '微软神经网络';
+                    const matched = NEURAL_TTS_VOICES.find(v => v.id === activeVoice);
+                    const autoSwitched = activeVoice !== (cfg.voice || 'zh-CN-XiaoxiaoNeural');
+                    const name = matched ? matched.label.split(' · ')[0] : '微软神经网络';
+                    voiceLabel.textContent = autoSwitched
+                        ? `${name} · 自动${/^en-/i.test(activeVoice) ? '美音' : '中文'}`
+                        : `${name} · 微软神经网络`;
                 } else {
-                    const bv = pickMicrosoftNeuralVoice(cfg.voice);
+                    const bv = pickMicrosoftNeuralVoice(activeVoice);
                     voiceLabel.textContent = bv ? bv.name.replace(/Microsoft\s+/i, '微软 ').slice(0, 22) : '系统语音';
                 }
             }
@@ -13983,10 +14047,12 @@
         const notebookTtsPrefetchCache = new Map();
 
         function getNotebookTtsCacheKey(text, cfg) {
-            return `${cfg.voice || 'zh-CN-XiaoxiaoNeural'}|${notebookTtsState.rate || 1}|${text}`;
+            const voice = resolveNotebookTtsVoice(text, cfg.voice);
+            return `${voice}|${notebookTtsState.rate || 1}|${text}`;
         }
 
         function fetchEdgeNeuralBlob(text, cfg) {
+            const voice = resolveNotebookTtsVoice(text, cfg.voice);
             const key = getNotebookTtsCacheKey(text, cfg);
             if (notebookTtsPrefetchCache.has(key)) return notebookTtsPrefetchCache.get(key);
             const promise = fetch(STUDY_TTS_ENDPOINT, {
@@ -13998,7 +14064,7 @@
                 },
                 body: JSON.stringify({
                     text,
-                    voice: cfg.voice || 'zh-CN-XiaoxiaoNeural',
+                    voice,
                     rate: notebookTtsState.rate || 1.0
                 })
             }).then(async res => {
@@ -14071,12 +14137,13 @@
             }
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(text);
-            const voice = pickMicrosoftNeuralVoice(cfg.voice);
+            const resolvedVoiceId = resolveNotebookTtsVoice(text, cfg.voice);
+            const voice = pickMicrosoftNeuralVoice(resolvedVoiceId);
             if (voice) {
                 utter.voice = voice;
                 utter.lang = voice.lang;
             } else {
-                utter.lang = /^en-/i.test(cfg.voice) ? 'en-US' : 'zh-CN';
+                utter.lang = /^en-gb/i.test(resolvedVoiceId) ? 'en-GB' : (/^en-/i.test(resolvedVoiceId) ? 'en-US' : 'zh-CN');
             }
             utter.rate = notebookTtsState.rate || 1.0;
             utter.onend = () => handleNotebookTtsSegmentDone(token);

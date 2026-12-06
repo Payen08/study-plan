@@ -13,8 +13,15 @@ const ALLOWED_VOICES = new Set([
   "zh-CN-YunxiaNeural",
   "zh-CN-liaoning-XiaobeiNeural",
   "zh-CN-shaanxi-XiaoniNeural",
+  "en-US-AvaMultilingualNeural",
+  "en-US-AndrewMultilingualNeural",
+  "en-US-EmmaMultilingualNeural",
+  "en-US-BrianMultilingualNeural",
+  "en-US-AriaNeural",
   "en-US-JennyNeural",
   "en-US-GuyNeural",
+  "en-GB-SoniaNeural",
+  "en-GB-RyanNeural",
 ]);
 
 const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
@@ -179,7 +186,8 @@ async function synthesizeEdgeTls(text: string, voice: string, rate: number): Pro
     // Send speech.config and ssml
     const pct = Math.round((Math.min(2, Math.max(0.5, rate)) - 1) * 100);
     const rateStr = `${pct >= 0 ? "+" : ""}${pct}%`;
-    const lang = /^en-/i.test(voice) ? "en-US" : "zh-CN";
+    const langMatch = voice.match(/^[a-z]{2}-[A-Z]{2}/);
+    const lang = langMatch ? langMatch[0] : (/^en-/i.test(voice) ? "en-US" : "zh-CN");
     const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${voice}"><prosody rate="${rateStr}" pitch="+0Hz" volume="+0%">${escapeXml(text)}</prosody></voice></speak>`;
 
     await writeAll(

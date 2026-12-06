@@ -433,12 +433,18 @@ test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neur
                     { name: 'Tingting', lang: 'zh-CN' },
                     { name: 'Google 普通话（中国大陆）', lang: 'zh-CN' },
                     { name: 'Microsoft Yunxi Online (Natural) - Chinese (Mainland)', lang: 'zh-CN' },
-                    { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', lang: 'zh-CN' }
+                    { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', lang: 'zh-CN' },
+                    { name: 'Microsoft Neerja Online (Natural) - English (India)', lang: 'en-IN' },
+                    { name: 'Rishi', lang: 'en-IN' },
+                    { name: 'Samantha', lang: 'en-US' },
+                    { name: 'Microsoft Ava Online (Natural) - English (United States)', lang: 'en-US' },
+                    { name: 'Microsoft Sonia Online (Natural) - English (United Kingdom)', lang: 'en-GB' }
                 ]
             }
         }
     });
     for (const marker of [
+        'const MALE_TTS_VOICE_IDS =', 'function resolveNotebookTtsVoice(',
         'function markdownToSpokenText(', 'function splitSpokenSegments(',
         'function extractNotebookReadableSegments(', 'function pickMicrosoftNeuralVoice(',
         'function findNotebookTtsSegmentIndex('
@@ -458,4 +464,28 @@ test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neur
     assert.match(xiaoxiao.name, /Microsoft Xiaoxiao Online \(Natural\)/);
     const yunxi = c.pickMicrosoftNeuralVoice('zh-CN-YunxiNeural');
     assert.match(yunxi.name, /Microsoft Yunxi Online \(Natural\)/);
+
+    // Auto-switch English segments from zh-CN voices to native US Multilingual Neural voices
+    assert.equal(
+        c.resolveNotebookTtsVoice('The chart illustrates the rapid growth of renewable energy.', 'zh-CN-XiaoxiaoNeural'),
+        'en-US-AvaMultilingualNeural'
+    );
+    assert.equal(
+        c.resolveNotebookTtsVoice('The chart illustrates the rapid growth of renewable energy.', 'zh-CN-YunxiNeural'),
+        'en-US-AndrewMultilingualNeural'
+    );
+    assert.equal(
+        c.resolveNotebookTtsVoice('坚持系统观念与辩证思维。', 'zh-CN-XiaoxiaoNeural'),
+        'zh-CN-XiaoxiaoNeural'
+    );
+    assert.equal(
+        c.resolveNotebookTtsVoice('The chart illustrates the trend.', 'en-GB-SoniaNeural'),
+        'en-GB-SoniaNeural'
+    );
+
+    // Browser fallback must strongly prefer en-US / en-GB over en-IN
+    const enUs = c.pickMicrosoftNeuralVoice('en-US-AvaMultilingualNeural');
+    assert.equal(enUs.lang, 'en-US');
+    const enGb = c.pickMicrosoftNeuralVoice('en-GB-SoniaNeural');
+    assert.equal(enGb.lang, 'en-GB');
 });
