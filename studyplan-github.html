@@ -6081,6 +6081,10 @@
             display: block;
         }
 
+        #notebook-modal .nb-solar-icon :is(path, circle, line, rect, polyline) {
+            stroke-width: 2.1;
+        }
+
         #notebook-modal .kb-entry {
             display: inline-flex !important;
         }
@@ -6171,15 +6175,15 @@
             background: rgba(124, 58, 237, 0.12);
             color: inherit;
             border-radius: 4px;
-            padding: 0 1px;
+            padding: 0;
         }
 
         .nb-find-hit-active {
             background: rgba(124, 58, 237, 0.1);
             color: inherit;
-            border-radius: 5px;
+            border-radius: 4px;
             box-shadow: 0 0 0 2px #7c3aed;
-            padding: 0 2px;
+            padding: 0;
         }
 
         @media (max-width: 600px) {
@@ -6500,11 +6504,14 @@
         .nb-selection-toolbar.open { display: flex; }
 
         .nb-hl-dot {
-            width: 18px;
-            height: 18px;
-            border-radius: 999px;
-            border: 0;
-            padding: 0;
+            width: 20px !important;
+            height: 20px !important;
+            min-width: 20px !important;
+            min-height: 20px !important;
+            flex: 0 0 20px !important;
+            border-radius: 999px !important;
+            border: 0 !important;
+            padding: 0 !important;
             cursor: pointer;
             box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
             transition: transform 0.14s ease, box-shadow 0.14s ease;
@@ -7175,6 +7182,7 @@
             background: #fff;
             gap: 2px;
             flex: 0 0 auto;
+            overflow: hidden;
         }
 
         .notebook-view-btn {
@@ -7770,6 +7778,50 @@
         @media (max-width: 600px) {
             .notebook-add-inline-extra {
                 display: none;
+            }
+
+            #notebook-modal.nb-step-editor .notebook-modal-head-left {
+                gap: 6px;
+            }
+
+            #notebook-modal.nb-step-editor .notebook-modal-head-actions {
+                gap: 4px;
+            }
+
+            #notebook-modal.nb-step-editor .kb-entry,
+            #notebook-modal.nb-step-editor .notebook-folder-move-select {
+                display: none !important;
+            }
+
+            #notebook-modal.nb-step-editor .notebook-subject-move-select {
+                max-width: 72px;
+                height: 32px;
+                padding: 4px 22px 4px 9px;
+                background-position: right 6px center;
+                font-size: 12px;
+                border-radius: 10px;
+            }
+
+            #notebook-modal.nb-step-editor .notebook-modal-head-actions > :is(.notebook-entry-action-btn, .notebook-close-btn),
+            body.hero-ui #notebook-modal.nb-step-editor .notebook-modal-head-actions > :is(.notebook-entry-action-btn, .notebook-close-btn) {
+                width: 32px !important;
+                min-width: 32px !important;
+                height: 32px !important;
+                min-height: 32px !important;
+                padding: 0 !important;
+                border-radius: 10px !important;
+            }
+
+            #notebook-modal.nb-step-editor .notebook-mobile-back {
+                width: 32px !important;
+                min-width: 32px !important;
+                height: 32px !important;
+                min-height: 32px !important;
+            }
+
+            #notebook-modal.nb-step-editor .nb-solar-icon {
+                width: 16px;
+                height: 16px;
             }
         }
 
