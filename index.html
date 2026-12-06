@@ -9404,8 +9404,8 @@
         <button type="button" class="nb-sel-action" onclick="annotateNotebookSelection()" title="划线做笔记">
             <i class="fas fa-comment-dots" aria-hidden="true"></i><span>批注</span>
         </button>
-        <button type="button" class="nb-sel-action" onclick="speakNotebookSelection()" title="朗读选中文字">
-            <i class="fas fa-volume-up" aria-hidden="true"></i><span>朗读</span>
+        <button type="button" class="nb-sel-action" onclick="speakNotebookFromSelection()" title="从选中位置开始往后朗读">
+            <i class="fas fa-play-circle" aria-hidden="true"></i><span>从这听</span>
         </button>
     </div>
 
@@ -9420,7 +9420,7 @@
                 <button type="button" class="nb-hl-dot" data-color="pink" title="粉色" onclick="changeActiveAnnotationColor('pink')"></button>
             </div>
             <div class="nb-ann-pop-btns">
-                <button type="button" class="nb-ann-pop-btn icon-only" onclick="speakActiveAnnotation()" title="朗读这段" aria-label="朗读这段"><i class="fas fa-volume-up"></i></button>
+                <button type="button" class="nb-ann-pop-btn icon-only" onclick="speakActiveAnnotation()" title="从这开始听" aria-label="从这开始听"><i class="fas fa-play"></i></button>
                 <button type="button" class="nb-ann-pop-btn danger" onclick="deleteActiveAnnotation()">删除</button>
                 <button type="button" class="nb-ann-pop-btn primary" onclick="saveActiveAnnotation()">保存</button>
             </div>
@@ -13559,7 +13559,26 @@
             });
         }
 
-        function startNotebookTts(segments) {
+        function findNotebookTtsSegmentIndex(segments, quote) {
+            const norm = s => String(s || '').replace(/\s+/g, '');
+            const q = norm(quote);
+            if (!q || !Array.isArray(segments) || !segments.length) return -1;
+            let idx = segments.findIndex(seg => norm(seg).includes(q));
+            if (idx !== -1) return idx;
+            const head = q.slice(0, Math.min(18, q.length));
+            if (head.length >= 2) {
+                idx = segments.findIndex(seg => norm(seg).includes(head));
+                if (idx !== -1) return idx;
+            }
+            const shortHead = q.slice(0, Math.min(8, q.length));
+            if (shortHead.length >= 2) {
+                idx = segments.findIndex(seg => norm(seg).includes(shortHead));
+                if (idx !== -1) return idx;
+            }
+            return -1;
+        }
+
+        function startNotebookTts(segments, startIndex = 0) {
             if (!segments || !segments.length) {
                 showToast('这篇笔记还没有可朗读的文字');
                 return;
@@ -13567,7 +13586,7 @@
             syncNotebookTtsSettingsUI();
             notebookTtsState.open = true;
             notebookTtsState.segments = segments;
-            notebookTtsState.index = 0;
+            notebookTtsState.index = Math.max(0, Math.min(segments.length - 1, startIndex || 0));
             playCurrentNotebookTtsSegment();
         }
 
@@ -13637,18 +13656,32 @@
             updateNotebookTtsBarUI();
         };
 
-        window.speakNotebookSelection = () => {
+        function speakNotebookFromQuote(quote) {
+            if (!quote) return;
+            const allSegments = extractNotebookReadableSegments(getCurrentNotebookEntry(), notebookEditor);
+            const idx = findNotebookTtsSegmentIndex(allSegments, quote);
+            if (idx !== -1) {
+                startNotebookTts(allSegments, idx);
+            } else {
+                startNotebookTts(splitSpokenSegments(quote), 0);
+            }
+        }
+
+        window.speakNotebookFromSelection = () => {
             const sel = notebookPendingSelection || captureNotebookSelection();
             if (!sel?.quote) return;
             hideNotebookSelectionPopovers();
-            startNotebookTts(splitSpokenSegments(sel.quote));
+            window.getSelection?.()?.removeAllRanges?.();
+            speakNotebookFromQuote(sel.quote);
         };
+
+        window.speakNotebookSelection = window.speakNotebookFromSelection;
 
         window.speakActiveAnnotation = () => {
             const ann = getCurrentNotebookAnnotations().find(a => a.id === notebookActiveAnnId);
             if (!ann?.quote) return;
             hideNotebookSelectionPopovers();
-            startNotebookTts(splitSpokenSegments(ann.quote));
+            speakNotebookFromQuote(ann.quote);
         };
 
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
