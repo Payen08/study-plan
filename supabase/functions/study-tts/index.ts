@@ -1,5 +1,3 @@
-import { MsEdgeTTS, OUTPUT_FORMAT } from "npm:msedge-tts@2.1.1";
-
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://payen08.github.io",
   "http://localhost:8765",
@@ -18,6 +16,240 @@ const ALLOWED_VOICES = new Set([
   "en-US-JennyNeural",
   "en-US-GuyNeural",
 ]);
+
+const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+const EDGE_HOST = "speech.platform.bing.com";
+const EDGE_PATH = "/consumer/speech/synthesize/readaloud/edge/v1";
+const EDGE_COPYRIGHT = "Copyright (C) Microsoft Corporation. All rights reserved.";
+const SWAP_FIRST_WORD = { swappedWord: 0xEF0569FB, swappedSum: 0x76F50F34, swappedProduct: 0xC3EFEA97 };
+const SWAP_SECOND_WORD = { swappedWord: 0xC31713DB, swappedSum: 0x1881CE3C, swappedProduct: 0x35BD1EC9 };
+const MIX_FIRST_WORD = [0xCF98B111, 0x87085B9F, 0x12CEB96D, 0x257E1D83];
+const MIX_SECOND_WORD = [0xA27416F5, 0xD38396FF, 0x7C932B89, 0xBFA49F69];
+
+function swapHalves(value: number) {
+  return ((value << 16) | (value >>> 16)) >>> 0;
+}
+function swapTerm(word: number, key: number, m: typeof SWAP_FIRST_WORD) {
+  const sum = Math.imul(word, key) + Math.imul(swapHalves(word), m.swappedWord);
+  const product = Math.imul(swapHalves(sum), m.swappedSum) >>> 0;
+  return (Math.imul(swapHalves(product), m.swappedProduct) + product) >>> 0;
+}
+function swapAndMultiply(value: number, multipliers: number[]) {
+  for (const m of multipliers) value = Math.imul(swapHalves(value), m) >>> 0;
+  return value;
+}
+function cs64(message: Uint8Array, digest: Uint8Array) {
+  const dv = new DataView(digest.buffer, digest.byteOffset, digest.byteLength);
+  const firstKey = (dv.getUint32(0, true) | 1) >>> 0;
+  const secondKey = (dv.getUint32(4, true) | 1) >>> 0;
+  const padded = new Uint8Array(Math.ceil(message.length / 8) * 8);
+  padded.set(message);
+  const words = new DataView(padded.buffer);
+  let swapSum = 0, lastSwap = 0, mix = 0, mixSum = 0;
+  for (let offset = 0; offset < padded.length; offset += 8) {
+    const firstWord = words.getUint32(offset, true);
+    const secondWord = words.getUint32(offset + 4, true);
+    const firstSwap = swapTerm(firstWord, firstKey, SWAP_FIRST_WORD);
+    lastSwap = swapTerm(secondWord, secondKey, SWAP_SECOND_WORD);
+    swapSum = (swapSum + firstSwap + lastSwap) >>> 0;
+    mix = swapAndMultiply(Math.imul(mix + firstWord, firstKey), MIX_FIRST_WORD);
+    mixSum = (mixSum + mix) >>> 0;
+    mix = swapAndMultiply(Math.imul(mix + secondWord, secondKey), MIX_SECOND_WORD);
+    mixSum = (mixSum + mix) >>> 0;
+  }
+  const checksum = new Uint8Array(8);
+  const cv = new DataView(checksum.buffer);
+  cv.setUint32(0, lastSwap ^ mix, true);
+  cv.setUint32(4, swapSum ^ mixSum, true);
+  return checksum;
+}
+function toUpperHex(bytes: Uint8Array) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+async function generateSecMsGec() {
+  const ticks = Math.floor(Date.now() / 1000) + 11644473600;
+  const rounded = ticks - (ticks % 300);
+  const windowsTicks = rounded * 10000000;
+  const message = new TextEncoder().encode(EDGE_COPYRIGHT + `${windowsTicks}${TRUSTED_CLIENT_TOKEN}`);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", message));
+  return `${toUpperHex(cs64(message, digest))}-${toUpperHex(digest)}`;
+}
+function randomHex(bytes: number) {
+  const arr = new Uint8Array(bytes);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function escapeXml(text: string) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function findBytes(haystack: Uint8Array, needle: Uint8Array) {
+  outer: for (let i = 0; i <= haystack.length - needle.length; i++) {
+    for (let j = 0; j < needle.length; j++) if (haystack[i + j] !== needle[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+function encodeWsTextFrame(text: string): Uint8Array {
+  const payload = new TextEncoder().encode(text);
+  const mask = new Uint8Array(4);
+  crypto.getRandomValues(mask);
+  let headerLen = 6;
+  if (payload.length >= 126 && payload.length < 65536) headerLen = 8;
+  else if (payload.length >= 65536) headerLen = 14;
+  const frame = new Uint8Array(headerLen + payload.length);
+  frame[0] = 0x81; // FIN + text frame
+  let offset = 2;
+  if (payload.length < 126) {
+    frame[1] = 0x80 | payload.length;
+  } else if (payload.length < 65536) {
+    frame[1] = 0x80 | 126;
+    frame[2] = (payload.length >> 8) & 0xff;
+    frame[3] = payload.length & 0xff;
+    offset = 4;
+  } else {
+    frame[1] = 0x80 | 127;
+    const view = new DataView(frame.buffer);
+    view.setBigUint64(2, BigInt(payload.length), false);
+    offset = 10;
+  }
+  frame.set(mask, offset);
+  offset += 4;
+  for (let i = 0; i < payload.length; i++) frame[offset + i] = payload[i] ^ mask[i & 3];
+  return frame;
+}
+
+async function writeAll(conn: Deno.TlsConn, data: Uint8Array) {
+  let written = 0;
+  while (written < data.length) {
+    written += await conn.write(data.subarray(written));
+  }
+}
+
+async function synthesizeEdgeTls(text: string, voice: string, rate: number): Promise<Uint8Array> {
+  const secMsGec = await generateSecMsGec();
+  const connId = randomHex(16);
+  const reqId = randomHex(16);
+  const query = `?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}&Sec-MS-GEC=${secMsGec}&Sec-MS-GEC-Version=2-143.0.3650.96&ConnectionId=${connId}`;
+
+  const wsKeyBytes = new Uint8Array(16);
+  crypto.getRandomValues(wsKeyBytes);
+  const wsKey = btoa(String.fromCharCode(...wsKeyBytes));
+
+  const conn = await Deno.connectTls({ hostname: EDGE_HOST, port: 443 });
+  try {
+    const handshake = [
+      `GET ${EDGE_PATH}${query} HTTP/1.1`,
+      `Host: ${EDGE_HOST}`,
+      `Upgrade: websocket`,
+      `Connection: Upgrade`,
+      `Sec-WebSocket-Key: ${wsKey}`,
+      `Sec-WebSocket-Version: 13`,
+      `Origin: chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold`,
+      `User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0`,
+      `\r\n`,
+    ].join("\r\n");
+    await writeAll(conn, new TextEncoder().encode(handshake));
+
+    const headerDelim = new TextEncoder().encode("\r\n\r\n");
+    const audioDelim = new TextEncoder().encode("Path:audio\r\n");
+    let buf = new Uint8Array(0);
+    const tmp = new Uint8Array(16384);
+
+    const readMore = async () => {
+      const n = await conn.read(tmp);
+      if (n === null) return false;
+      const next = new Uint8Array(buf.length + n);
+      next.set(buf);
+      next.set(tmp.subarray(0, n), buf.length);
+      buf = next;
+      return true;
+    };
+
+    // Wait for HTTP 101 response
+    let headerEnd = -1;
+    while ((headerEnd = findBytes(buf, headerDelim)) === -1) {
+      if (!(await readMore())) throw new Error("Closed during WS handshake");
+    }
+    const respHead = new TextDecoder().decode(buf.subarray(0, headerEnd));
+    if (!respHead.startsWith("HTTP/1.1 101")) {
+      throw new Error(`WS upgrade failed: ${respHead.split("\r\n")[0]}`);
+    }
+    buf = buf.subarray(headerEnd + 4);
+
+    // Send speech.config and ssml
+    const pct = Math.round((Math.min(2, Math.max(0.5, rate)) - 1) * 100);
+    const rateStr = `${pct >= 0 ? "+" : ""}${pct}%`;
+    const lang = /^en-/i.test(voice) ? "en-US" : "zh-CN";
+    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${voice}"><prosody rate="${rateStr}" pitch="+0Hz" volume="+0%">${escapeXml(text)}</prosody></voice></speak>`;
+
+    await writeAll(
+      conn,
+      encodeWsTextFrame(
+        `Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`
+      )
+    );
+    await writeAll(
+      conn,
+      encodeWsTextFrame(`X-RequestId:${reqId}\r\nContent-Type:application/ssml+xml\r\nPath:ssml\r\n\r\n${ssml}`)
+    );
+
+    // Read WebSocket frames until Path:turn.end
+    const audioChunks: Uint8Array[] = [];
+    const decoder = new TextDecoder();
+    while (true) {
+      while (buf.length < 2) {
+        if (!(await readMore())) break;
+      }
+      if (buf.length < 2) break;
+      const opcode = buf[0] & 0x0f;
+      const masked = (buf[1] & 0x80) !== 0;
+      let payloadLen = buf[1] & 0x7f;
+      let off = 2;
+      if (payloadLen === 126) {
+        while (buf.length < 4) if (!(await readMore())) break;
+        payloadLen = (buf[2] << 8) | buf[3];
+        off = 4;
+      } else if (payloadLen === 127) {
+        while (buf.length < 10) if (!(await readMore())) break;
+        const dv = new DataView(buf.buffer, buf.byteOffset + 2, 8);
+        payloadLen = Number(dv.getBigUint64(0, false));
+        off = 10;
+      }
+      const maskLen = masked ? 4 : 0;
+      const frameLen = off + maskLen + payloadLen;
+      while (buf.length < frameLen) {
+        if (!(await readMore())) break;
+      }
+      if (buf.length < frameLen) break;
+      const payload = buf.slice(off + maskLen, frameLen);
+      buf = buf.subarray(frameLen);
+
+      if (opcode === 0x8) break; // close
+      if (opcode === 0x1) {
+        const msg = decoder.decode(payload);
+        if (msg.includes("Path:turn.end")) break;
+      } else if (opcode === 0x2) {
+        const idx = findBytes(payload, audioDelim);
+        if (idx !== -1) {
+          const audio = payload.subarray(idx + audioDelim.length);
+          if (audio.byteLength > 0) audioChunks.push(audio);
+        }
+      }
+    }
+
+    const total = audioChunks.reduce((s, c) => s + c.byteLength, 0);
+    if (!total) throw new Error("Empty audio stream");
+    const out = new Uint8Array(total);
+    let pos = 0;
+    for (const c of audioChunks) {
+      out.set(c, pos);
+      pos += c.byteLength;
+    }
+    return out;
+  } finally {
+    try { conn.close(); } catch (_) {}
+  }
+}
 
 function isAllowedOrigin(origin: string) {
   if (!origin) return true;
@@ -39,10 +271,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "";
   const headers = corsHeaders(origin);
 
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { status: 200, headers });
-  }
-
+  if (req.method === "OPTIONS") return new Response("ok", { status: 200, headers });
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
@@ -59,36 +288,13 @@ Deno.serve(async (req) => {
         headers: { ...headers, "Content-Type": "application/json" },
       });
     }
-
     const requestedVoice = String(body?.voice || "zh-CN-XiaoxiaoNeural");
     const voice = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : "zh-CN-XiaoxiaoNeural";
     const rateNum = Number(body?.rate);
-    const clampedRate = Number.isFinite(rateNum) ? Math.min(2, Math.max(0.5, rateNum)) : 1;
-    const pct = Math.round((clampedRate - 1) * 100);
-    const rateStr = `${pct >= 0 ? "+" : ""}${pct}%`;
+    const rate = Number.isFinite(rateNum) ? Math.min(2, Math.max(0.5, rateNum)) : 1;
 
-    const tts = new MsEdgeTTS();
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const raw = tts.toStream(text, { rate: rateStr });
-    const stream = raw && typeof raw === "object" && "audioStream" in raw ? raw.audioStream : raw;
-
-    const chunks: Uint8Array[] = [];
-    await new Promise<void>((resolve, reject) => {
-      stream.on("data", (chunk: Uint8Array) => chunks.push(new Uint8Array(chunk)));
-      stream.on("end", () => resolve());
-      stream.on("error", (err: Error) => reject(err));
-    });
-
-    const totalLen = chunks.reduce((sum, c) => sum + c.byteLength, 0);
-    if (!totalLen) throw new Error("Empty audio stream");
-    const merged = new Uint8Array(totalLen);
-    let offset = 0;
-    for (const c of chunks) {
-      merged.set(c, offset);
-      offset += c.byteLength;
-    }
-
-    return new Response(merged, {
+    const audio = await synthesizeEdgeTls(text, voice, rate);
+    return new Response(audio, {
       status: 200,
       headers: {
         ...headers,
