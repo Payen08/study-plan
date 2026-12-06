@@ -14195,6 +14195,45 @@
             }
         }
 
+        function getNotebookScrollContainer(el) {
+            let cur = el?.parentElement;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+                const style = typeof getComputedStyle === 'function' ? getComputedStyle(cur) : null;
+                const oy = style ? style.overflowY : '';
+                if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && cur.scrollHeight > cur.clientHeight + 4) {
+                    return cur;
+                }
+                cur = cur.parentElement;
+            }
+            return document.querySelector('#notebook-modal .notebook-compose-main')
+                || document.querySelector('#notebook-modal .notebook-editor')
+                || null;
+        }
+
+        function ensureTtsRangeInView(range, fallbackEl) {
+            try {
+                let rect = range?.getBoundingClientRect?.();
+                if (!rect || (!rect.width && !rect.height)) {
+                    rect = fallbackEl?.getBoundingClientRect?.();
+                }
+                if (!rect || (!rect.width && !rect.height)) return;
+                const container = getNotebookScrollContainer(fallbackEl || notebookEditor);
+                const cRect = container ? container.getBoundingClientRect() : { top: 0, bottom: window.innerHeight || 768 };
+                const ttsBar = document.getElementById('nb-tts-bar');
+                const barRect = ttsBar?.classList.contains('open') ? ttsBar.getBoundingClientRect() : null;
+                const viewTop = cRect.top + 28;
+                const viewBottom = Math.min(cRect.bottom, barRect && barRect.top > viewTop + 80 ? barRect.top : cRect.bottom) - 24;
+                if (rect.top < viewTop || rect.bottom > viewBottom) {
+                    if (container) {
+                        const targetY = viewTop + Math.max(24, (viewBottom - viewTop) * 0.28);
+                        container.scrollTop += (rect.top - targetY);
+                    } else if (fallbackEl?.scrollIntoView) {
+                        fallbackEl.scrollIntoView({ behavior: 'instant', block: 'center' });
+                    }
+                }
+            } catch (_) {}
+        }
+
         function findNotebookTtsBlockEl(text) {
             if (!text) return null;
             const norm = s => stripSpokenDecorations(s).replace(/\s+/g, '');
@@ -14207,11 +14246,20 @@
             if (!notebookEditor || typeof notebookEditor.querySelectorAll !== 'function') return null;
             const head = target.slice(0, Math.min(18, target.length));
             const blocks = Array.from(notebookEditor.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, tr'));
-            let matched = blocks.find(el => norm(el.textContent).includes(target));
-            if (!matched && head.length >= 2) {
-                matched = blocks.find(el => norm(el.textContent).includes(head));
+            // Pick the deepest (shortest text) matching block so nested <li> matches the inner item, not the parent list item
+            const exactMatches = blocks.filter(el => norm(el.textContent).includes(target));
+            if (exactMatches.length) {
+                exactMatches.sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
+                return exactMatches[0];
             }
-            return matched || null;
+            if (head.length >= 2) {
+                const headMatches = blocks.filter(el => norm(el.textContent).includes(head));
+                if (headMatches.length) {
+                    headMatches.sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
+                    return headMatches[0];
+                }
+            }
+            return null;
         }
 
         function prepareNotebookTtsHighlight(text) {
@@ -14245,14 +14293,7 @@
                 el.classList.add('nb-tts-reading-block');
                 notebookTtsState.activeBlockEl = el;
             }
-            // Gently bring into view only if currently off-screen (no flashy scrolling)
-            try {
-                const rect = el.getBoundingClientRect?.();
-                const vh = window.innerHeight || 768;
-                if (rect && (rect.bottom < 72 || rect.top > vh - 110)) {
-                    el.scrollIntoView({ behavior: 'instant', block: 'nearest' });
-                }
-            } catch (_) {}
+            ensureTtsRangeInView(segRange, el);
             return { el, chars: map.chars, normStr: map.normStr, segStart, segEnd, supportsCssHighlight };
         }
 
@@ -14295,8 +14336,12 @@
                     if (activeIdx !== lastIdx) {
                         lastIdx = activeIdx;
                         try {
-                            if (activeIdx >= 0) CSS.highlights.set('nb-tts-word', new Highlight(mapped[activeIdx].range));
-                            else CSS.highlights.delete('nb-tts-word');
+                            if (activeIdx >= 0) {
+                                CSS.highlights.set('nb-tts-word', new Highlight(mapped[activeIdx].range));
+                                ensureTtsRangeInView(mapped[activeIdx].range, segMap.el);
+                            } else {
+                                CSS.highlights.delete('nb-tts-word');
+                            }
                         } catch (_) {}
                     }
                 }
