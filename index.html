@@ -6037,6 +6037,40 @@
             display: inline-flex;
         }
 
+        #notebook-modal .kb-entry {
+            height: 36px !important;
+            padding: 0 12px !important;
+            border: 0 !important;
+            border-radius: 12px !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #3f3f46) !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            white-space: nowrap !important;
+            transition: background 0.15s ease, color 0.15s ease !important;
+        }
+
+        #notebook-modal .kb-entry:hover {
+            background: var(--surface-tertiary, #e4e4e7) !important;
+            color: var(--foreground, #18181b) !important;
+        }
+
+        #notebook-modal #notebook-star-btn.active,
+        body.hero-ui #notebook-modal #notebook-star-btn.active {
+            background: rgba(245, 158, 11, 0.16) !important;
+            border-color: transparent !important;
+            color: #f59e0b !important;
+        }
+
+        body.dark-mode #notebook-modal #notebook-star-btn.active {
+            background: rgba(245, 158, 11, 0.22) !important;
+            color: #fbbf24 !important;
+        }
+
         .nb-find-bar {
             position: absolute;
             top: 12px;
@@ -6053,15 +6087,24 @@
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
             max-width: calc(100% - 28px);
+            transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .nb-find-bar:focus-within {
+            border-color: color-mix(in srgb, var(--accent, #006fee) 40%, transparent);
+            box-shadow: 0 14px 36px -12px rgba(15, 23, 42, 0.24), 0 0 0 2px color-mix(in srgb, var(--accent, #006fee) 12%, transparent);
         }
 
         .nb-find-bar.open { display: flex; }
 
-        .nb-find-input {
+        #nb-find-bar #nb-find-input,
+        body.hero-ui #nb-find-bar #nb-find-input,
+        body.hero-ui #nb-find-bar #nb-find-input:focus {
             width: 176px;
             min-width: 100px;
             height: 30px;
             border: 0 !important;
+            border-radius: 0 !important;
             background: transparent !important;
             color: var(--foreground, #18181b) !important;
             font-size: 13px;
@@ -6099,16 +6142,17 @@
         }
 
         .nb-find-hit {
-            background: rgba(250, 204, 21, 0.45);
+            background: rgba(124, 58, 237, 0.12);
             color: inherit;
-            border-radius: 3px;
+            border-radius: 4px;
             padding: 0 1px;
         }
 
         .nb-find-hit-active {
-            background: #f59e0b;
-            color: #fff;
-            border-radius: 3px;
+            background: rgba(124, 58, 237, 0.1);
+            color: inherit;
+            border-radius: 5px;
+            box-shadow: 0 0 0 2px #7c3aed;
             padding: 0 2px;
         }
 
@@ -9385,7 +9429,9 @@
                             <div id="nb-find-bar" class="nb-find-bar" role="search" aria-label="笔记内搜索">
                                 <i class="fas fa-search" style="font-size:12px;color:var(--muted,#71717a);" aria-hidden="true"></i>
                                 <input id="nb-find-input" class="nb-find-input" type="text" placeholder="搜索当前笔记…"
-                                    oninput="runNotebookFind(this.value)"
+                                    oncompositionstart="notebookFindState.composing = true"
+                                    oncompositionend="notebookFindState.composing = false; runNotebookFind(this.value)"
+                                    oninput="if(!notebookFindState.composing) runNotebookFind(this.value)"
                                     onkeydown="handleNotebookFindKeydown(event)">
                                 <span id="nb-find-count" class="nb-find-count">0 / 0</span>
                                 <button type="button" class="nb-find-btn" onclick="stepNotebookFind(-1)" title="上一个 (Shift+Enter)" aria-label="上一个"><i class="fas fa-chevron-up"></i></button>
@@ -12908,7 +12954,7 @@
             if (back) back.style.visibility = 'visible';
         }
 
-        const notebookFindState = { open: false, hits: [], index: -1, query: '' };
+        const notebookFindState = { open: false, hits: [], index: -1, query: '', composing: false };
 
         function updateNotebookWordCount() {
             const badge = document.getElementById('notebook-word-count');
@@ -12953,7 +12999,7 @@
             });
             const active = notebookFindState.hits[notebookFindState.index];
             if (scroll && active && typeof active.scrollIntoView === 'function') {
-                active.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                active.scrollIntoView({ behavior: 'instant', block: 'center' });
             }
             updateNotebookFindCountUI();
         }
