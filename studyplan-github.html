@@ -6037,26 +6037,52 @@
             display: inline-flex;
         }
 
-        #notebook-modal .kb-entry {
-            height: 36px !important;
-            padding: 0 12px !important;
+        #notebook-modal .notebook-modal-head-actions > :is(.kb-entry, .notebook-entry-action-btn, .notebook-close-btn),
+        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(.kb-entry, .notebook-entry-action-btn, .notebook-close-btn) {
+            height: 40px !important;
+            min-height: 40px !important;
             border: 0 !important;
-            border-radius: 12px !important;
+            border-radius: 13px !important;
             background: var(--surface-secondary, #f4f4f5) !important;
-            color: var(--foreground, #3f3f46) !important;
+            color: var(--muted, #52525b) !important;
             font-size: 13px !important;
             font-weight: 600 !important;
             box-shadow: none !important;
-            display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
+            gap: 6px !important;
             white-space: nowrap !important;
             transition: background 0.15s ease, color 0.15s ease !important;
         }
 
-        #notebook-modal .kb-entry:hover {
+        #notebook-modal .notebook-modal-head-actions > :is(.kb-entry, .notebook-mode-btn),
+        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(.kb-entry, .notebook-mode-btn) {
+            width: auto !important;
+            padding: 0 13px !important;
+        }
+
+        #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, .notebook-close-btn),
+        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, .notebook-close-btn) {
+            width: 40px !important;
+            min-width: 40px !important;
+            padding: 0 !important;
+        }
+
+        #notebook-modal .notebook-modal-head-actions > :is(.kb-entry, .notebook-entry-action-btn, .notebook-close-btn):hover,
+        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(.kb-entry, .notebook-entry-action-btn, .notebook-close-btn):hover {
             background: var(--surface-tertiary, #e4e4e7) !important;
             color: var(--foreground, #18181b) !important;
+        }
+
+        #notebook-modal .nb-solar-icon {
+            width: 18px;
+            height: 18px;
+            flex: 0 0 auto;
+            display: block;
+        }
+
+        #notebook-modal .kb-entry {
+            display: inline-flex !important;
         }
 
         #notebook-modal #notebook-star-btn.active,
@@ -9343,22 +9369,22 @@
                 </div>
                 <div class="notebook-modal-head-actions">
                     <button id="notebook-find-btn" class="notebook-entry-action-btn" onclick="toggleNotebookFindBar()" title="笔记内搜索 (⌘F)" aria-label="笔记内搜索">
-                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M18.2168 18.2178L21.9994 22.0004" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
                     </button>
                     <button id="notebook-tts-btn" class="notebook-entry-action-btn notebook-mode-btn notebook-tts-btn" onclick="toggleNotebookTts()" title="微软神经网络语音朗读" aria-label="朗读当前笔记">
-                        <i class="fas fa-headphones" aria-hidden="true"></i><span class="notebook-mode-label">朗读</span>
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 17V12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12V17" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M22 15.5V17.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M2 15.5V17.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M5.89227 20.8275C6.73944 20.9945 7.16302 21.078 7.47564 20.9021C7.591 20.8372 7.69296 20.7493 7.77572 20.6434C8 20.3565 8 19.9078 8 19.0104V13.8446C8 13.0802 8 12.698 7.82526 12.4323C7.73733 12.2985 7.62061 12.188 7.4844 12.1095C7.21371 11.9535 6.84812 11.9896 6.11694 12.0617C4.88487 12.1831 4.26884 12.2439 3.82737 12.5764C3.60394 12.7448 3.41638 12.9593 3.27646 13.2067C3 13.6955 3 14.3395 3 15.6276V17.1933C3 18.4685 3 19.1061 3.28198 19.5986C3.38752 19.7829 3.51981 19.9491 3.67416 20.0913C4.08652 20.4714 4.68844 20.5901 5.89227 20.8275Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M18.1077 20.8275C17.2606 20.9945 16.837 21.078 16.5244 20.9021C16.409 20.8372 16.307 20.7493 16.2243 20.6434C16 20.3565 16 19.9078 16 19.0104V13.8446C16 13.0802 16 12.698 16.1747 12.4323C16.2627 12.2985 16.3794 12.188 16.5156 12.1095C16.7863 11.9535 17.1519 11.9896 17.8831 12.0617C19.1151 12.1831 19.7312 12.2439 20.1726 12.5764C20.3961 12.7448 20.5836 12.9593 20.7235 13.2067C21 13.6955 21 14.3395 21 15.6276V17.1933C21 18.4685 21 19.1061 20.718 19.5986C20.6125 19.7829 20.4802 19.9491 20.3258 20.0913C19.9135 20.4714 19.3116 20.5901 18.1077 20.8275Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg><span class="notebook-mode-label">朗读</span>
                     </button>
                     <button id="notebook-outline-btn" class="notebook-entry-action-btn notebook-mode-btn notebook-outline-btn" onclick="toggleNotebookOutline()" title="展开/收起大纲与批注" aria-label="展开或收起大纲与批注" aria-expanded="false" hidden>
-                        <i class="fas fa-list-ul" aria-hidden="true"></i><span class="notebook-mode-label">大纲</span>
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7L4 7" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M15 12L4 12" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M9 17H4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg><span class="notebook-mode-label">大纲</span>
                     </button>
                     <button id="notebook-mode-btn" class="notebook-entry-action-btn notebook-mode-btn" onclick="toggleNotebookEditMode()" title="切换到编辑模式" aria-label="切换到编辑模式" aria-controls="notebook-editor">
-                        <i class="fas fa-pen" aria-hidden="true"></i><span class="notebook-mode-label">编辑</span>
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 22H20" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M13.8881 3.66293L14.6296 2.92142C15.8581 1.69286 17.85 1.69286 19.0786 2.92142C20.3071 4.14999 20.3071 6.14188 19.0786 7.37044L18.3371 8.11195M13.8881 3.66293C13.8881 3.66293 13.9807 5.23862 15.3711 6.62894C16.7614 8.01926 18.3371 8.11195 18.3371 8.11195M13.8881 3.66293L7.07106 10.4799C6.60933 10.9416 6.37846 11.1725 6.17992 11.4271C5.94571 11.7273 5.74491 12.0522 5.58107 12.396C5.44219 12.6874 5.33894 12.9972 5.13245 13.6167L4.25745 16.2417M4.25745 16.2417L4.04356 16.8833C3.94194 17.1882 4.02128 17.5243 4.2485 17.7515C4.47573 17.9787 4.81182 18.0581 5.11667 17.9564L5.75834 17.7426L8.38334 16.8675C9.00282 16.6611 9.31256 16.5578 9.60398 16.4189C9.94775 16.2551 10.2727 16.0543 10.5729 15.8201C10.8275 15.6215 11.0584 15.3907 11.5201 14.9289L18.3371 8.11195M5.75834 17.7426L4.25745 16.2417" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg><span class="notebook-mode-label">编辑</span>
                     </button>
                     <button id="notebook-star-btn" class="notebook-entry-action-btn" onclick="toggleNotebookStar()" title="标星置顶">
-                        <i class="far fa-star"></i>
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.67589 7.62805L6.03954 7.77203C3.57986 8.32856 2.35002 8.60682 2.05742 9.54773C1.76482 10.4886 2.60325 11.4691 4.2801 13.4299L4.71392 13.9372C5.19043 14.4944 5.42868 14.773 5.53586 15.1177C5.64305 15.4624 5.60703 15.8341 5.53498 16.5776L5.4694 17.2544C5.21588 19.8706 5.08912 21.1787 5.85515 21.7602C6.62118 22.3417 7.77268 21.8115 10.0757 20.7512L10.6715 20.4768C11.3259 20.1755 11.6531 20.0248 12 20.0248C12.3469 20.0248 12.6741 20.1755 13.3285 20.4768L13.9243 20.7512C16.2273 21.8115 17.3788 22.3417 18.1449 21.7602C18.9109 21.1787 18.7841 19.8706 18.5306 17.2544L18.465 16.5776C18.393 15.8341 18.357 15.4624 18.4641 15.1177C18.5713 14.773 18.8096 14.4944 19.2861 13.9372L19.7199 13.4299C21.3968 11.4691 22.2352 10.4886 21.9426 9.54773C21.65 8.60682 20.4201 8.32856 17.9605 7.77203L17.3241 7.62805C16.6251 7.4699 16.2757 7.39083 15.9951 7.17781C15.7144 6.96479 15.5345 6.64193 15.1745 5.99623L14.8468 5.40837C13.5802 3.13612 12.9469 2 12 2C11.0531 2 10.4198 3.13613 9.15316 5.40838L8.82547 5.99623C8.46553 6.64194 8.28555 6.96479 8.00494 7.17781C7.72433 7.39083 7.37485 7.4699 6.67589 7.62805Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
                     </button>
                     <button id="notebook-delete-btn" class="notebook-entry-action-btn danger" onclick="deleteCurrentNotebookEntry()" title="删除当前笔记">
-                        <i class="far fa-trash-alt"></i>
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5001 6H3.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M18.8332 8.5L18.3732 15.3991C18.1962 18.054 18.1077 19.3815 17.2427 20.1907C16.3777 21 15.0473 21 12.3865 21H11.6132C8.95235 21 7.62195 21 6.75694 20.1907C5.89194 19.3815 5.80344 18.054 5.62644 15.3991L5.1665 8.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M9.5 11L10 16" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M14.5 11L14 16" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M6.5 6C6.55588 6 6.58382 6 6.60915 5.99936C7.43259 5.97849 8.15902 5.45491 8.43922 4.68032C8.44784 4.65649 8.45667 4.62999 8.47434 4.57697L8.57143 4.28571L8.57143 4.2857C8.65431 4.03708 8.69575 3.91275 8.75071 3.8072C8.97001 3.38607 9.37574 3.09364 9.84461 3.01877C9.96213 3 10.0932 3 10.3553 3H13.6447C13.9068 3 14.0379 3 14.1554 3.01877C14.6243 3.09364 15.03 3.38607 15.2493 3.8072C15.3043 3.91276 15.3457 4.03708 15.4286 4.28571L15.5257 4.57697L15.5258 4.57733C15.5433 4.63004 15.5522 4.65656 15.5608 4.68032C15.841 5.45491 16.5674 5.97849 17.3909 5.99936C17.4162 6 17.4441 6 17.5 6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
                     </button>
                     <button onclick="closeNotebookModal()"
                         class="notebook-close-btn w-8 h-8 rounded-full bg-slate-50 text-slate-400 hover:bg-slate-100 flex items-center justify-center transition text-xl">&times;</button>
@@ -12949,7 +12975,9 @@
             if (starBtn) {
                 const isPinned = !!currentState.notebookEntries?.[notebookCurrentEntryId]?.pinned;
                 starBtn.classList.toggle('active', isPinned);
-                starBtn.innerHTML = `<i class="${isPinned ? 'fas' : 'far'} fa-star"></i>`;
+                starBtn.innerHTML = isPinned
+                    ? '<svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.15316 5.40838C10.4198 3.13613 11.0531 2 12 2C12.9469 2 13.5802 3.13612 14.8468 5.40837L15.1745 5.99623C15.5345 6.64193 15.7144 6.96479 15.9951 7.17781C16.2757 7.39083 16.6251 7.4699 17.3241 7.62805L17.9605 7.77203C20.4201 8.32856 21.65 8.60682 21.9426 9.54773C22.2352 10.4886 21.3968 11.4691 19.7199 13.4299L19.2861 13.9372C18.8096 14.4944 18.5713 14.773 18.4641 15.1177C18.357 15.4624 18.393 15.8341 18.465 16.5776L18.5306 17.2544C18.7841 19.8706 18.9109 21.1787 18.1449 21.7602C17.3788 22.3417 16.2273 21.8115 13.9243 20.7512L13.3285 20.4768C12.6741 20.1755 12.3469 20.0248 12 20.0248C11.6531 20.0248 11.3259 20.1755 10.6715 20.4768L10.0757 20.7512C7.77268 21.8115 6.62118 22.3417 5.85515 21.7602C5.08912 21.1787 5.21588 19.8706 5.4694 17.2544L5.53498 16.5776C5.60703 15.8341 5.64305 15.4624 5.53586 15.1177C5.42868 14.773 5.19043 14.4944 4.71392 13.9372L4.2801 13.4299C2.60325 11.4691 1.76482 10.4886 2.05742 9.54773C2.35002 8.60682 3.57986 8.32856 6.03954 7.77203L6.67589 7.62805C7.37485 7.4699 7.72433 7.39083 8.00494 7.17781C8.28555 6.96479 8.46553 6.64194 8.82547 5.99623L9.15316 5.40838Z" fill="currentColor"/></svg>'
+                    : '<svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.67589 7.62805L6.03954 7.77203C3.57986 8.32856 2.35002 8.60682 2.05742 9.54773C1.76482 10.4886 2.60325 11.4691 4.2801 13.4299L4.71392 13.9372C5.19043 14.4944 5.42868 14.773 5.53586 15.1177C5.64305 15.4624 5.60703 15.8341 5.53498 16.5776L5.4694 17.2544C5.21588 19.8706 5.08912 21.1787 5.85515 21.7602C6.62118 22.3417 7.77268 21.8115 10.0757 20.7512L10.6715 20.4768C11.3259 20.1755 11.6531 20.0248 12 20.0248C12.3469 20.0248 12.6741 20.1755 13.3285 20.4768L13.9243 20.7512C16.2273 21.8115 17.3788 22.3417 18.1449 21.7602C18.9109 21.1787 18.7841 19.8706 18.5306 17.2544L18.465 16.5776C18.393 15.8341 18.357 15.4624 18.4641 15.1177C18.5713 14.773 18.8096 14.4944 19.2861 13.9372L19.7199 13.4299C21.3968 11.4691 22.2352 10.4886 21.9426 9.54773C21.65 8.60682 20.4201 8.32856 17.9605 7.77203L17.3241 7.62805C16.6251 7.4699 16.2757 7.39083 15.9951 7.17781C15.7144 6.96479 15.5345 6.64193 15.1745 5.99623L14.8468 5.40837C13.5802 3.13612 12.9469 2 12 2C11.0531 2 10.4198 3.13613 9.15316 5.40838L8.82547 5.99623C8.46553 6.64194 8.28555 6.96479 8.00494 7.17781C7.72433 7.39083 7.37485 7.4699 6.67589 7.62805Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>';
             }
             if (back) back.style.visibility = 'visible';
         }
@@ -14146,7 +14174,10 @@
                 const action = notebookEditMode ? '阅读' : '编辑';
                 modeBtn.title = `切换到${action}模式`;
                 modeBtn.setAttribute('aria-label', modeBtn.title);
-                modeBtn.innerHTML = `<i class="fas ${notebookEditMode ? 'fa-book-open' : 'fa-pen'}" aria-hidden="true"></i><span class="notebook-mode-label">${action}</span>`;
+                const iconSvg = notebookEditMode
+                    ? '<svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 22H14C16.8284 22 18.2426 22 19.1213 21.1213C20 20.2426 20 18.8284 20 16V8C20 5.17157 20 3.75736 19.1213 2.87868C18.2426 2 16.8284 2 14 2H10C7.17157 2 5.75736 2 4.87868 2.87868C4 3.75736 4 5.17157 4 8V16C4 18.8284 4 20.2426 4.87868 21.1213C5.75736 22 7.17157 22 10 22Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M19.9997 16H7.89749C6.96751 16 6.50253 16 6.12103 16.1022C5.08575 16.3796 4.29986 17.1212 4.02246 18.1564" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M8 7H16" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M8 10.5H13" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M19.9239 19H8" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>'
+                    : '<svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 22H20" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M13.8881 3.66293L14.6296 2.92142C15.8581 1.69286 17.85 1.69286 19.0786 2.92142C20.3071 4.14999 20.3071 6.14188 19.0786 7.37044L18.3371 8.11195M13.8881 3.66293C13.8881 3.66293 13.9807 5.23862 15.3711 6.62894C16.7614 8.01926 18.3371 8.11195 18.3371 8.11195M13.8881 3.66293L7.07106 10.4799C6.60933 10.9416 6.37846 11.1725 6.17992 11.4271C5.94571 11.7273 5.74491 12.0522 5.58107 12.396C5.44219 12.6874 5.33894 12.9972 5.13245 13.6167L4.25745 16.2417M4.25745 16.2417L4.04356 16.8833C3.94194 17.1882 4.02128 17.5243 4.2485 17.7515C4.47573 17.9787 4.81182 18.0581 5.11667 17.9564L5.75834 17.7426L8.38334 16.8675C9.00282 16.6611 9.31256 16.5578 9.60398 16.4189C9.94775 16.2551 10.2727 16.0543 10.5729 15.8201C10.8275 15.6215 11.0584 15.3907 11.5201 14.9289L18.3371 8.11195M5.75834 17.7426L4.25745 16.2417" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>';
+                modeBtn.innerHTML = `${iconSvg}<span class="notebook-mode-label">${action}</span>`;
             }
             if (typeof applyNotebookAnnotations === 'function') {
                 if (notebookEditMode) {
