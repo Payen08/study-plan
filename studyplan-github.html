@@ -7789,6 +7789,7 @@
             }
 
             #notebook-modal.nb-step-editor .kb-entry,
+            #notebook-modal.nb-step-editor .notebook-subject-move-select,
             #notebook-modal.nb-step-editor .notebook-folder-move-select {
                 display: none !important;
             }
@@ -13356,10 +13357,11 @@
         window.scrollToNotebookAnnotation = (annId) => {
             const mark = notebookEditor?.querySelector?.(`mark.nb-hl[data-ann-id="${annId}"]`);
             if (mark && typeof mark.scrollIntoView === 'function') {
-                mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                setTimeout(() => openNotebookAnnotationPopover(annId, mark.getBoundingClientRect()), 220);
-            } else {
-                openNotebookAnnotationPopover(annId);
+                mark.scrollIntoView({ behavior: 'instant', block: 'center' });
+                mark.classList.remove('nb-tts-flash');
+                void mark.offsetWidth;
+                mark.classList.add('nb-tts-flash');
+                setTimeout(() => mark.classList.remove('nb-tts-flash'), 1500);
             }
             if (isNotebookMobile()) window.toggleNotebookOutline(false);
         };
@@ -14188,7 +14190,7 @@
             const target = notebookOutlineTargets?.[index];
             if (!target) return;
             if (typeof target.scrollIntoView === 'function') {
-                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                target.scrollIntoView({ behavior: 'instant', block: 'start' });
             }
             const list = document.getElementById('notebook-outline-list');
             if (list && typeof list.querySelectorAll === 'function') {
