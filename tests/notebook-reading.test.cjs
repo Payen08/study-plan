@@ -445,20 +445,20 @@ test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neur
     });
     for (const marker of [
         'const MALE_TTS_VOICE_IDS =', 'function resolveNotebookTtsVoice(',
-        'function markdownToSpokenText(', 'function splitSpokenSegments(',
+        'function stripSpokenDecorations(', 'function markdownToSpokenText(', 'function splitSpokenSegments(',
         'function extractNotebookReadableSegments(', 'function pickMicrosoftNeuralVoice(',
         'function findNotebookTtsSegmentIndex('
     ]) vm.runInContext(source(marker), c);
 
     const entry = {
-        title: '马原必背',
+        title: '⭐ 马原必背',
         format: 'markdown',
-        markdown: '# 34. 马原\n\n- **触发词**：[矛盾](https://example.com)与`发展`\n\n```js\nconsole.log(1)\n```\n\n![](img.png)\n\n> 方法论：坚持系统观念。'
+        markdown: '# 34. 马原\n\n- ⭐⭐⭐ **触发词**：[矛盾](https://example.com)与`发展` ★★★\n\n```js\nconsole.log(1)\n```\n\n![](img.png)\n\n> 💡 方法论：坚持系统观念。'
     };
     const segments = Array.from(c.extractNotebookReadableSegments(entry));
     assert.deepEqual(segments, ['马原必背', '34. 马原', '触发词：矛盾与发展', '方法论：坚持系统观念。']);
-    assert.equal(c.findNotebookTtsSegmentIndex(segments, '坚持系统观念'), 3);
-    assert.equal(c.findNotebookTtsSegmentIndex(segments, '矛盾与发展'), 2);
+    assert.equal(c.findNotebookTtsSegmentIndex(segments, '💡 坚持系统观念'), 3);
+    assert.equal(c.findNotebookTtsSegmentIndex(segments, '⭐⭐⭐ 触发词：矛盾与发展'), 2);
 
     const xiaoxiao = c.pickMicrosoftNeuralVoice('zh-CN-XiaoxiaoNeural');
     assert.match(xiaoxiao.name, /Microsoft Xiaoxiao Online \(Natural\)/);

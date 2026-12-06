@@ -13772,6 +13772,14 @@
         };
 
         // ===== Markdown 微软神经网络语音朗读 (TTS) =====
+        function stripSpokenDecorations(text) {
+            return String(text || '')
+                .replace(/[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D\u20E3]/gu, '')
+                .replace(/[★☆✦✧✩✪✫✬✭✮✯✰✱✳✴✵✶✷✸✹✺✻✼✽✾✿❀❁❂❃❄❅❆❇❈❉❊❋●○◆◇■□▪▫▲△▼▽▶▷►▸◄◂•※➤➢➣➔➜➝➞➟➠➡➥➦➧➨➩➪➫➬➭➮➯➰➿✔✓✕✖✗✘]/g, '')
+                .replace(/[ \t]+/g, ' ')
+                .trim();
+        }
+
         function markdownToSpokenText(md) {
             return String(md || '')
                 .replace(/```[\s\S]*?```/g, '\n')
@@ -13796,7 +13804,7 @@
         function splitSpokenSegments(text) {
             const out = [];
             String(text || '').replace(/\r\n?/g, '\n').split(/\n+/).forEach(para => {
-                const clean = para.replace(/\s+/g, ' ').trim();
+                const clean = stripSpokenDecorations(para.replace(/\s+/g, ' '));
                 if (!clean) return;
                 if (clean.length <= 160) {
                     out.push(clean);
@@ -13819,7 +13827,7 @@
 
         function extractNotebookReadableSegments(entry, editorEl = notebookEditor) {
             const parts = [];
-            const title = (entry?.title || '').trim();
+            const title = stripSpokenDecorations(entry?.title || '');
             let bodyText = '';
             if (entry?.format === 'markdown' && typeof entry.markdown === 'string' && entry.markdown.trim()) {
                 bodyText = markdownToSpokenText(entry.markdown);
@@ -14262,7 +14270,7 @@
         }
 
         function findNotebookTtsSegmentIndex(segments, quote) {
-            const norm = s => String(s || '').replace(/\s+/g, '');
+            const norm = s => stripSpokenDecorations(s).replace(/\s+/g, '');
             const q = norm(quote);
             if (!q || !Array.isArray(segments) || !segments.length) return -1;
             let idx = segments.findIndex(seg => norm(seg).includes(q));
