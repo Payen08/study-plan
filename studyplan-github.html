@@ -14155,6 +14155,12 @@
             }
         }
 
+        function normalizeTtsMatchText(text) {
+            return stripSpokenDecorations(text)
+                .toLowerCase()
+                .replace(/[\s，,。\.、；;：:！？!?（）()【】\[\]《》<>“”"''`~—\-·/|]+/g, '');
+        }
+
         function buildDomCharMap(root) {
             const chars = [];
             let normStr = '';
@@ -14167,7 +14173,7 @@
                     const cp = raw.codePointAt(i);
                     const ch = String.fromCodePoint(cp);
                     const len = ch.length;
-                    const cleaned = stripSpokenDecorations(ch).replace(/\s+/g, '');
+                    const cleaned = normalizeTtsMatchText(ch);
                     if (cleaned) {
                         for (let k = 0; k < cleaned.length; k++) {
                             chars.push({ node, start: i, end: i + len });
@@ -14234,30 +14240,48 @@
             } catch (_) {}
         }
 
-        function findNotebookTtsBlockEl(text) {
+        function findNotebookTtsBlockEl(text, preferSequential = false) {
             if (!text) return null;
-            const norm = s => stripSpokenDecorations(s).replace(/\s+/g, '');
-            const target = norm(text);
-            if (!target) return null;
+            const target = normalizeTtsMatchText(text);
+            const targetNoNum = target.replace(/^\d+/, '');
+            if (!target && !targetNoNum) return null;
             const readTitle = document.getElementById('notebook-read-title');
-            if (readTitle && !readTitle.hidden && norm(readTitle.textContent) === target) {
-                return readTitle;
+            if (readTitle && !readTitle.hidden) {
+                const titleNorm = normalizeTtsMatchText(readTitle.textContent);
+                if (titleNorm && (titleNorm === target || titleNorm === targetNoNum)) {
+                    return readTitle;
+                }
             }
             if (!notebookEditor || typeof notebookEditor.querySelectorAll !== 'function') return null;
-            const head = target.slice(0, Math.min(18, target.length));
             const blocks = Array.from(notebookEditor.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, tr'));
-            // Pick the deepest (shortest text) matching block so nested <li> matches the inner item, not the parent list item
-            const exactMatches = blocks.filter(el => norm(el.textContent).includes(target));
-            if (exactMatches.length) {
-                exactMatches.sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
-                return exactMatches[0];
-            }
-            if (head.length >= 2) {
-                const headMatches = blocks.filter(el => norm(el.textContent).includes(head));
-                if (headMatches.length) {
-                    headMatches.sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
-                    return headMatches[0];
+            const needles = [];
+            if (target.length >= 2) needles.push(target);
+            if (targetNoNum.length >= 2 && targetNoNum !== target) needles.push(targetNoNum);
+            const base = targetNoNum.length >= 4 ? targetNoNum : target;
+            if (base.length > 16) needles.push(base.slice(0, 16));
+            if (base.length > 24) needles.push(base.slice(4, 20));
+
+            const minIdx = preferSequential && typeof notebookTtsState.lastBlockIdx === 'number'
+                ? Math.max(0, notebookTtsState.lastBlockIdx)
+                : 0;
+
+            const pickBest = (candidates) => {
+                if (!candidates.length) return null;
+                const forward = candidates.filter(c => c.idx >= minIdx);
+                const pool = forward.length ? forward : candidates;
+                const leafPool = pool.filter(c => !pool.some(other => other !== c && c.el.contains?.(other.el)));
+                const chosen = leafPool.length ? leafPool[0] : pool[0];
+                if (preferSequential) notebookTtsState.lastBlockIdx = chosen.idx;
+                return chosen.el;
+            };
+
+            for (const needle of needles) {
+                const matches = [];
+                for (let i = 0; i < blocks.length; i++) {
+                    const bn = normalizeTtsMatchText(blocks[i].textContent);
+                    if (bn.includes(needle)) matches.push({ idx: i, el: blocks[i] });
                 }
+                if (matches.length) return pickBest(matches);
             }
             return null;
         }
@@ -14265,18 +14289,29 @@
         function prepareNotebookTtsHighlight(text) {
             clearNotebookTtsHighlight();
             if (notebookEditMode) return null;
-            const el = findNotebookTtsBlockEl(text);
+            const el = findNotebookTtsBlockEl(text, true);
             if (!el) return null;
             const map = buildDomCharMap(el);
-            const target = stripSpokenDecorations(text).replace(/\s+/g, '');
-            let segStart = target ? map.normStr.indexOf(target) : -1;
-            let segEnd = segStart !== -1 ? segStart + target.length : -1;
-            if (segStart === -1 && target.length >= 4) {
-                const head = target.slice(0, Math.min(18, target.length));
-                const idx = map.normStr.indexOf(head);
+            const target = normalizeTtsMatchText(text);
+            const targetNoNum = target.replace(/^\d+/, '');
+            let segStart = -1;
+            let segEnd = -1;
+            for (const cand of [target, targetNoNum]) {
+                if (!cand) continue;
+                const idx = map.normStr.indexOf(cand);
                 if (idx !== -1) {
                     segStart = idx;
-                    segEnd = Math.min(map.normStr.length, idx + target.length);
+                    segEnd = idx + cand.length;
+                    break;
+                }
+            }
+            if (segStart === -1) {
+                const base = targetNoNum.length >= 4 ? targetNoNum : target;
+                const head = base.slice(0, Math.min(16, base.length));
+                const idx = head.length >= 2 ? map.normStr.indexOf(head) : -1;
+                if (idx !== -1) {
+                    segStart = idx;
+                    segEnd = Math.min(map.normStr.length, idx + base.length);
                 }
             }
             if (segStart === -1) {
@@ -14302,15 +14337,15 @@
             let cursor = segMap.segStart;
             const mapped = [];
             for (const b of boundaries) {
-                const word = stripSpokenDecorations(b?.text || '').replace(/\s+/g, '');
+                const word = normalizeTtsMatchText(b?.text || '');
                 if (!word) continue;
-                let idx = segMap.normStr.indexOf(word, cursor);
-                if (idx === -1 || idx >= segMap.segEnd) {
-                    idx = segMap.normStr.indexOf(word, segMap.segStart);
-                }
-                if (idx !== -1 && idx < segMap.segEnd) {
-                    const end = Math.min(segMap.segEnd, idx + word.length);
-                    const range = makeDomRangeFromCharMap(segMap.chars, idx, end);
+                const windowEnd = Math.min(segMap.segEnd, cursor + Math.max(28, word.length + 16));
+                const slice = segMap.normStr.slice(cursor, windowEnd);
+                const relIdx = slice.indexOf(word);
+                if (relIdx !== -1) {
+                    const start = cursor + relIdx;
+                    const end = Math.min(segMap.segEnd, start + word.length);
+                    const range = makeDomRangeFromCharMap(segMap.chars, start, end);
                     if (range) {
                         mapped.push({ t: Number(b.t) || 0, d: Number(b.d) || 120, range });
                         cursor = end;
@@ -14322,10 +14357,10 @@
 
         function startNotebookTtsWordSync(audio, boundaries, segMap, token) {
             const mapped = mapWordBoundariesToRanges(boundaries, segMap);
-            if (!mapped.length || typeof requestAnimationFrame !== 'function') return;
+            if (!mapped.length) return;
             let lastIdx = -1;
-            const tick = () => {
-                if (token !== notebookTtsState.token || !audio || audio.ended) return;
+            const syncAtCurrentTime = () => {
+                if (token !== notebookTtsState.token || !audio || audio.ended) return false;
                 if (!audio.paused) {
                     const ms = audio.currentTime * 1000;
                     let activeIdx = -1;
@@ -14345,9 +14380,16 @@
                         } catch (_) {}
                     }
                 }
-                notebookTtsState.rafId = requestAnimationFrame(tick);
+                return true;
             };
-            notebookTtsState.rafId = requestAnimationFrame(tick);
+            audio.ontimeupdate = () => { syncAtCurrentTime(); };
+            if (typeof requestAnimationFrame === 'function') {
+                const tick = () => {
+                    if (!syncAtCurrentTime()) return;
+                    notebookTtsState.rafId = requestAnimationFrame(tick);
+                };
+                notebookTtsState.rafId = requestAnimationFrame(tick);
+            }
         }
 
         function base64ToAudioBlob(base64) {
@@ -14489,15 +14531,19 @@
                 utter.onboundary = (ev) => {
                     if (token !== notebookTtsState.token || typeof ev.charIndex !== 'number') return;
                     const len = Math.max(1, ev.charLength || 2);
-                    const slice = stripSpokenDecorations(text.slice(ev.charIndex, ev.charIndex + len)).replace(/\s+/g, '');
+                    const slice = normalizeTtsMatchText(text.slice(ev.charIndex, ev.charIndex + len));
                     if (!slice) return;
-                    let idx = segMap.normStr.indexOf(slice, cursor);
-                    if (idx === -1 || idx >= segMap.segEnd) idx = segMap.normStr.indexOf(slice, segMap.segStart);
-                    if (idx !== -1 && idx < segMap.segEnd) {
-                        const end = Math.min(segMap.segEnd, idx + slice.length);
-                        const range = makeDomRangeFromCharMap(segMap.chars, idx, end);
+                    const windowEnd = Math.min(segMap.segEnd, cursor + Math.max(28, slice.length + 16));
+                    const relIdx = segMap.normStr.slice(cursor, windowEnd).indexOf(slice);
+                    if (relIdx !== -1) {
+                        const start = cursor + relIdx;
+                        const end = Math.min(segMap.segEnd, start + slice.length);
+                        const range = makeDomRangeFromCharMap(segMap.chars, start, end);
                         if (range) {
-                            try { CSS.highlights.set('nb-tts-word', new Highlight(range)); } catch (_) {}
+                            try {
+                                CSS.highlights.set('nb-tts-word', new Highlight(range));
+                                ensureTtsRangeInView(range, segMap.el);
+                            } catch (_) {}
                             cursor = end;
                         }
                     }
@@ -14573,6 +14619,7 @@
             }
             syncNotebookTtsSettingsUI();
             notebookTtsState.open = true;
+            notebookTtsState.lastBlockIdx = -1;
             notebookTtsState.segments = segments;
             notebookTtsState.index = Math.max(0, Math.min(segments.length - 1, startIndex || 0));
             playCurrentNotebookTtsSegment();
@@ -14611,6 +14658,7 @@
 
         window.stepNotebookTts = (delta) => {
             if (!notebookTtsState.segments.length) return;
+            if (delta < 0) notebookTtsState.lastBlockIdx = -1;
             const next = Math.max(0, Math.min(notebookTtsState.segments.length - 1, notebookTtsState.index + delta));
             notebookTtsState.index = next;
             playCurrentNotebookTtsSegment();
