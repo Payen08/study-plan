@@ -6019,6 +6019,105 @@
             display: block;
         }
 
+        .notebook-word-count {
+            display: none;
+            align-items: center;
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: var(--surface-secondary, #f4f4f5);
+            color: var(--muted, #71717a);
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            flex: 0 0 auto;
+        }
+
+        #notebook-modal.nb-step-editor .notebook-word-count {
+            display: inline-flex;
+        }
+
+        .nb-find-bar {
+            position: absolute;
+            top: 12px;
+            right: 20px;
+            z-index: 26;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 8px 6px 12px;
+            border-radius: 14px;
+            border: 1px solid color-mix(in srgb, var(--foreground, #18181b) 10%, transparent);
+            background: color-mix(in srgb, var(--surface, #fff) 96%, transparent);
+            box-shadow: 0 14px 36px -12px rgba(15, 23, 42, 0.24);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            max-width: calc(100% - 28px);
+        }
+
+        .nb-find-bar.open { display: flex; }
+
+        .nb-find-input {
+            width: 176px;
+            min-width: 100px;
+            height: 30px;
+            border: 0 !important;
+            background: transparent !important;
+            color: var(--foreground, #18181b) !important;
+            font-size: 13px;
+            outline: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+
+        .nb-find-count {
+            font-size: 11.5px;
+            font-weight: 650;
+            color: var(--muted, #71717a);
+            white-space: nowrap;
+            padding: 0 4px;
+        }
+
+        .nb-find-btn {
+            width: 28px;
+            height: 28px;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--muted, #52525b);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+
+        .nb-find-btn:hover {
+            background: var(--surface-secondary, #f4f4f5);
+            color: var(--foreground, #18181b);
+        }
+
+        .nb-find-hit {
+            background: rgba(250, 204, 21, 0.45);
+            color: inherit;
+            border-radius: 3px;
+            padding: 0 1px;
+        }
+
+        .nb-find-hit-active {
+            background: #f59e0b;
+            color: #fff;
+            border-radius: 3px;
+            padding: 0 2px;
+        }
+
+        @media (max-width: 600px) {
+            .notebook-word-count { display: none !important; }
+            .nb-find-bar { right: 12px; left: 12px; }
+            .nb-find-input { flex: 1; width: auto; }
+        }
+
         .notebook-modal-head-actions {
             display: flex;
             align-items: center;
@@ -6181,6 +6280,8 @@
 
         .notebook-outline-item {
             width: 100%;
+            flex: 0 0 auto;
+            min-height: 32px;
             border: 0;
             border-radius: 10px;
             background: transparent;
@@ -6244,6 +6345,7 @@
 
         .notebook-ann-item {
             width: 100%;
+            flex: 0 0 auto;
             border: 1px solid var(--border, #e2e8f0);
             border-radius: 12px;
             background: var(--surface, #fff);
@@ -9193,8 +9295,12 @@
                     <div id="notebook-modal-title" class="text-lg font-bold text-slate-800 truncate">多维笔记本</div>
                     <select id="notebook-subject-move-select" class="notebook-subject-move-select" onchange="moveNotebookEntryToSubject(this.value)" title="切换科目" aria-label="切换科目"></select>
                     <select id="notebook-folder-move-select" class="notebook-folder-move-select" onchange="moveNotebookEntryToFolder(this.value)" title="移动到文件夹" aria-label="移动到文件夹"></select>
+                    <span id="notebook-word-count" class="notebook-word-count">0 字</span>
                 </div>
                 <div class="notebook-modal-head-actions">
+                    <button id="notebook-find-btn" class="notebook-entry-action-btn" onclick="toggleNotebookFindBar()" title="笔记内搜索 (⌘F)" aria-label="笔记内搜索">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                    </button>
                     <button id="notebook-tts-btn" class="notebook-entry-action-btn notebook-mode-btn notebook-tts-btn" onclick="toggleNotebookTts()" title="微软神经网络语音朗读" aria-label="朗读当前笔记">
                         <i class="fas fa-headphones" aria-hidden="true"></i><span class="notebook-mode-label">朗读</span>
                     </button>
@@ -9276,6 +9382,16 @@
                             <div id="notebook-current-date" class="notebook-note-meta"></div>
                         </div>
                         <div class="notebook-editor-workspace">
+                            <div id="nb-find-bar" class="nb-find-bar" role="search" aria-label="笔记内搜索">
+                                <i class="fas fa-search" style="font-size:12px;color:var(--muted,#71717a);" aria-hidden="true"></i>
+                                <input id="nb-find-input" class="nb-find-input" type="text" placeholder="搜索当前笔记…"
+                                    oninput="runNotebookFind(this.value)"
+                                    onkeydown="handleNotebookFindKeydown(event)">
+                                <span id="nb-find-count" class="nb-find-count">0 / 0</span>
+                                <button type="button" class="nb-find-btn" onclick="stepNotebookFind(-1)" title="上一个 (Shift+Enter)" aria-label="上一个"><i class="fas fa-chevron-up"></i></button>
+                                <button type="button" class="nb-find-btn" onclick="stepNotebookFind(1)" title="下一个 (Enter)" aria-label="下一个"><i class="fas fa-chevron-down"></i></button>
+                                <button type="button" class="nb-find-btn" onclick="closeNotebookFindBar()" title="关闭搜索 (Esc)" aria-label="关闭搜索"><i class="fas fa-times"></i></button>
+                            </div>
                             <aside id="notebook-outline-panel" class="notebook-outline-panel" aria-label="笔记大纲与批注" hidden>
                                 <div class="notebook-outline-head">
                                     <div class="notebook-outline-tabs" role="tablist">
@@ -12792,8 +12908,161 @@
             if (back) back.style.visibility = 'visible';
         }
 
+        const notebookFindState = { open: false, hits: [], index: -1, query: '' };
+
+        function updateNotebookWordCount() {
+            const badge = document.getElementById('notebook-word-count');
+            if (!badge) return;
+            let raw = '';
+            if (notebookFormat === 'markdown') {
+                const md = (notebookEditMode && notebookInlineEditor && typeof notebookInlineEditor.getValue === 'function')
+                    ? notebookInlineEditor.getValue()
+                    : (document.getElementById('notebook-markdown-source')?.value || '');
+                raw = typeof markdownToSpokenText === 'function' ? markdownToSpokenText(md) : md;
+            } else {
+                raw = notebookEditor?.innerText || notebookEditor?.textContent || '';
+            }
+            const count = String(raw || '').replace(/\s+/g, '').length;
+            badge.textContent = `${count} 字`;
+        }
+
+        function clearNotebookFindHits(root = notebookEditor) {
+            if (!root || typeof root.querySelectorAll !== 'function') return;
+            root.querySelectorAll('mark.nb-find-hit').forEach(mark => {
+                const parent = mark.parentNode;
+                if (!parent) return;
+                while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+                parent.removeChild(mark);
+            });
+            if (typeof root.normalize === 'function') root.normalize();
+            notebookFindState.hits = [];
+            notebookFindState.index = -1;
+        }
+
+        function updateNotebookFindCountUI() {
+            const el = document.getElementById('nb-find-count');
+            if (!el) return;
+            const total = notebookFindState.hits.length;
+            const cur = total && notebookFindState.index >= 0 ? notebookFindState.index + 1 : 0;
+            el.textContent = `${cur} / ${total}`;
+        }
+
+        function highlightActiveNotebookFindHit(scroll = true) {
+            notebookFindState.hits.forEach((mark, idx) => {
+                mark.classList.toggle('nb-find-hit-active', idx === notebookFindState.index);
+            });
+            const active = notebookFindState.hits[notebookFindState.index];
+            if (scroll && active && typeof active.scrollIntoView === 'function') {
+                active.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            updateNotebookFindCountUI();
+        }
+
+        window.runNotebookFind = (query) => {
+            const q = String(query || '');
+            notebookFindState.query = q;
+            clearNotebookFindHits(notebookEditor);
+            const trimmed = q.trim();
+            if (!trimmed || !notebookEditor || typeof document.createTreeWalker !== 'function') {
+                updateNotebookFindCountUI();
+                return;
+            }
+            if (notebookEditMode) setNotebookEditMode(false);
+            const lowerQ = trimmed.toLowerCase();
+            const walker = document.createTreeWalker(notebookEditor, NodeFilter.SHOW_TEXT, null);
+            const matches = [];
+            let node;
+            while ((node = walker.nextNode())) {
+                const text = node.nodeValue || '';
+                if (!text) continue;
+                const lower = text.toLowerCase();
+                let pos = 0;
+                while ((pos = lower.indexOf(lowerQ, pos)) !== -1) {
+                    matches.push({ node, start: pos, end: pos + lowerQ.length });
+                    pos += lowerQ.length;
+                }
+            }
+            const created = [];
+            for (let i = matches.length - 1; i >= 0; i--) {
+                const m = matches[i];
+                try {
+                    const range = document.createRange();
+                    range.setStart(m.node, m.start);
+                    range.setEnd(m.node, m.end);
+                    const mark = document.createElement('mark');
+                    mark.className = 'nb-find-hit';
+                    range.surroundContents(mark);
+                    created.push(mark);
+                } catch (_) {}
+            }
+            notebookFindState.hits = created.reverse();
+            notebookFindState.index = notebookFindState.hits.length ? 0 : -1;
+            highlightActiveNotebookFindHit(true);
+        };
+
+        window.stepNotebookFind = (delta) => {
+            const total = notebookFindState.hits.length;
+            if (!total) return;
+            notebookFindState.index = (notebookFindState.index + delta + total) % total;
+            highlightActiveNotebookFindHit(true);
+        };
+
+        window.handleNotebookFindKeydown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                window.closeNotebookFindBar();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                window.stepNotebookFind(e.shiftKey ? -1 : 1);
+            }
+        };
+
+        window.toggleNotebookFindBar = () => {
+            const bar = document.getElementById('nb-find-bar');
+            const input = document.getElementById('nb-find-input');
+            if (!bar) return;
+            if (bar.classList.contains('open')) {
+                window.closeNotebookFindBar();
+                return;
+            }
+            if (notebookEditMode) setNotebookEditMode(false);
+            notebookFindState.open = true;
+            bar.classList.add('open');
+            updateNotebookFindCountUI();
+            setTimeout(() => { input?.focus(); input?.select?.(); }, 0);
+        };
+
+        window.closeNotebookFindBar = () => {
+            notebookFindState.open = false;
+            notebookFindState.query = '';
+            document.getElementById('nb-find-bar')?.classList.remove('open');
+            const input = document.getElementById('nb-find-input');
+            if (input) input.value = '';
+            clearNotebookFindHits(notebookEditor);
+            updateNotebookFindCountUI();
+        };
+
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('keydown', (e) => {
+                if ((e.metaKey || e.ctrlKey) && (e.key === 'f' || e.key === 'F')) {
+                    const modal = document.getElementById('notebook-modal');
+                    if (modal?.classList.contains('open') && notebookMobileStep === 'editor') {
+                        e.preventDefault();
+                        const bar = document.getElementById('nb-find-bar');
+                        if (!bar?.classList.contains('open')) window.toggleNotebookFindBar();
+                        else {
+                            const input = document.getElementById('nb-find-input');
+                            input?.focus();
+                            input?.select?.();
+                        }
+                    }
+                }
+            });
+        }
+
         window.notebookMobileBack = () => {
             if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
+            if (typeof window.closeNotebookFindBar === 'function') window.closeNotebookFindBar();
             if (notebookMobileStep === 'editor') {
                 if (typeof window.stopNotebookTts === 'function') window.stopNotebookTts(true);
                 if (notebookEditorDirty) commitNotebookDraft();
@@ -13835,12 +14104,14 @@
             }
             if (typeof applyNotebookAnnotations === 'function') {
                 if (notebookEditMode) {
+                    if (typeof clearNotebookFindHits === 'function') clearNotebookFindHits();
                     if (typeof unwrapNotebookHighlights === 'function') unwrapNotebookHighlights();
                     if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
                 } else {
                     applyNotebookAnnotations();
                 }
             }
+            if (typeof updateNotebookWordCount === 'function') updateNotebookWordCount();
             if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
         }
 
@@ -13864,12 +14135,14 @@
             notebookEditor.innerHTML = StudyMarkdown.render(document.getElementById('notebook-markdown-source').value);
             if (typeof applyNotebookAnnotations === 'function') {
                 if (notebookEditMode) {
+                    if (typeof clearNotebookFindHits === 'function') clearNotebookFindHits();
                     if (typeof unwrapNotebookHighlights === 'function') unwrapNotebookHighlights();
                     if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
                 } else {
                     applyNotebookAnnotations();
                 }
             }
+            if (typeof updateNotebookWordCount === 'function') updateNotebookWordCount();
             if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
         }
 
@@ -14119,6 +14392,7 @@
 
         window.selectNotebookEntry = (entryId) => {
             if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
+            if (typeof window.closeNotebookFindBar === 'function') window.closeNotebookFindBar();
             if (typeof window.stopNotebookTts === 'function') window.stopNotebookTts(true);
             if (notebookEditorDirty) commitNotebookDraft();
             notebookEditorDirty = false;
@@ -14319,6 +14593,7 @@
         window.closeNotebookModal = () => {
             clearTimeout(notebookAutosaveTimer);
             if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
+            if (typeof window.closeNotebookFindBar === 'function') window.closeNotebookFindBar();
             if (typeof window.stopNotebookTts === 'function') window.stopNotebookTts(true);
             if (notebookEditorDirty) commitNotebookDraft();
             notebookEditorDirty = false;
@@ -14400,6 +14675,7 @@
         window.handleNotebookComposeInput = () => {
             if (!notebookEditMode) return;
             notebookEditorDirty = true;
+            if (typeof updateNotebookWordCount === 'function') updateNotebookWordCount();
             clearTimeout(notebookAutosaveTimer);
             notebookAutosaveTimer = setTimeout(() => commitNotebookDraft(), 260);
         };
