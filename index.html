@@ -6486,11 +6486,53 @@
             flex-direction: column;
             gap: 5px;
             margin-bottom: 6px;
+            position: relative;
             transition: border-color 0.15s ease, transform 0.12s ease;
         }
 
         .notebook-ann-item:hover {
             border-color: var(--accent, #006fee);
+        }
+
+        .notebook-ann-item-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .notebook-ann-item-row .notebook-ann-quote {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .notebook-ann-del {
+            flex: 0 0 22px !important;
+            width: 22px !important;
+            height: 22px !important;
+            min-width: 22px !important;
+            min-height: 22px !important;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 7px !important;
+            background: transparent !important;
+            color: var(--muted, #94a3b8) !important;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px !important;
+            cursor: pointer;
+            opacity: 0.55;
+            transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+        }
+
+        .notebook-ann-item:hover .notebook-ann-del,
+        .notebook-ann-del:focus-visible {
+            opacity: 1;
+        }
+
+        .notebook-ann-del:hover {
+            background: rgba(243, 18, 96, 0.12) !important;
+            color: #f31260 !important;
         }
 
         .notebook-ann-quote {
@@ -13438,10 +13480,13 @@
             btn.setAttribute('aria-expanded', String(isOpen));
             if (activeTab === 'annotations') {
                 list.innerHTML = annotations.map(ann => `
-                    <button type="button" class="notebook-ann-item" onclick="scrollToNotebookAnnotation('${escapeHtml(ann.id)}')">
-                        <span class="notebook-ann-quote" data-color="${escapeHtml(ann.color || 'yellow')}">${escapeHtml(ann.quote || '')}</span>
+                    <div class="notebook-ann-item" role="button" tabindex="0" onclick="scrollToNotebookAnnotation('${escapeHtml(ann.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();scrollToNotebookAnnotation('${escapeHtml(ann.id)}')}">
+                        <div class="notebook-ann-item-row">
+                            <span class="notebook-ann-quote" data-color="${escapeHtml(ann.color || 'yellow')}">${escapeHtml(ann.quote || '')}</span>
+                            <button type="button" class="notebook-ann-del" title="删除标注" aria-label="删除标注" onclick="event.stopPropagation();deleteNotebookAnnotationById('${escapeHtml(ann.id)}')"><i class="fas fa-times" aria-hidden="true"></i></button>
+                        </div>
                         ${ann.note ? `<span class="notebook-ann-note">${escapeHtml(ann.note)}</span>` : ''}
-                    </button>
+                    </div>
                 `).join('') || '<div class="nb-tts-tip" style="padding:8px;">长按或选中正文即可划线高亮、添加批注。</div>';
             } else {
                 list.innerHTML = headingNodes.map((el, idx) => {
@@ -13453,6 +13498,9 @@
         }
 
         window.scrollToNotebookAnnotation = (annId) => {
+            if (notebookEditMode && typeof toggleNotebookEditMode === 'function') {
+                toggleNotebookEditMode(false);
+            }
             const mark = notebookEditor?.querySelector?.(`mark.nb-hl[data-ann-id="${annId}"]`);
             if (mark && typeof mark.scrollIntoView === 'function') {
                 mark.scrollIntoView({ behavior: 'instant', block: 'center' });
@@ -13463,6 +13511,30 @@
             }
             if (isNotebookMobile()) window.toggleNotebookOutline(false);
         };
+
+        window.deleteNotebookAnnotationById = (annId) => {
+            const entry = getCurrentNotebookEntry();
+            if (!entry || !Array.isArray(entry.annotations)) return;
+            entry.annotations = entry.annotations.filter(a => a.id !== annId);
+            entry.updatedAt = new Date().toISOString();
+            save();
+            applyNotebookAnnotations();
+            renderNotebookOutline();
+            if (notebookActiveAnnId === annId) hideNotebookSelectionPopovers();
+            showToast('已删除标注');
+        };
+
+        function pruneNotebookAnnotations(annotations, plainText, contentCleared = false) {
+            if (!Array.isArray(annotations) || !annotations.length) return [];
+            if (contentCleared) return [];
+            const norm = s => String(s || '').replace(/\s+/g, '');
+            const haystack = norm(plainText);
+            if (!haystack) return [];
+            return annotations.filter(ann => {
+                const q = norm(ann?.quote);
+                return q && haystack.includes(q);
+            });
+        }
 
         // ===== 阅读模式：长按/划线高亮与批注 =====
         function unwrapNotebookHighlights(root = notebookEditor) {
@@ -14928,6 +15000,8 @@
             activeRichEditor = notebookEditor;
         };
 
+        let notebookContentCleared = false;
+
         function commitNotebookDraft() {
             if (!notebookEditMode) return;
             if (notebookFormat === 'markdown' && notebookInlineEditor) {
@@ -14941,10 +15015,14 @@
             const markdown = notebookFormat === 'markdown' ? document.getElementById('notebook-markdown-source').value : null;
             const html = markdown !== null ? StudyMarkdown.render(markdown) : sanitizeRichHtml(notebookEditor.innerHTML);
             const plain = markdown !== null ? markdown : textFromHtml(html);
+            const renderedPlain = textFromHtml(html);
             const title = (notebookTitleInput?.value || '').trim();
             if (!plain.trim() && !title) {
                 if (existing && notebookEditorDirty) delete currentState.notebookEntries[existing.id];
             } else {
+                const nextAnnotations = (typeof pruneNotebookAnnotations === 'function')
+                    ? pruneNotebookAnnotations(existing?.annotations, renderedPlain, notebookContentCleared)
+                    : (existing?.annotations || []);
                 const savedEntry = upsertNotebookEntry({
                     ...(existing || {}),
                     dateKey,
@@ -14953,13 +15031,15 @@
                     title,
                     format: notebookFormat,
                     markdown,
-                    html: html || '<p><br></p>'
+                    html: html || '<p><br></p>',
+                    annotations: nextAnnotations
                 });
                 if (savedEntry) {
                     notebookCurrentEntryId = savedEntry.id;
                     notebookCurrentDateKey = savedEntry.dateKey;
                 }
             }
+            notebookContentCleared = false;
             refresh();
             if (curNoteKey === dateKey && document.getElementById('note-modal').classList.contains('open')) {
                 const wasEdit = isEditMode;
@@ -14969,15 +15049,33 @@
             save();
             renderNotebookEntries();
             renderNotebookFolderMoveSelect();
+            if (typeof renderNotebookOutline === 'function') renderNotebookOutline();
         }
 
         window.handleNotebookComposeInput = () => {
             if (!notebookEditMode) return;
             notebookEditorDirty = true;
+            const currentText = (notebookFormat === 'markdown' && notebookInlineEditor)
+                ? notebookInlineEditor.getValue()
+                : (notebookEditor?.textContent || '');
+            if (!String(currentText || '').trim()) notebookContentCleared = true;
             if (typeof updateNotebookWordCount === 'function') updateNotebookWordCount();
             clearTimeout(notebookAutosaveTimer);
             notebookAutosaveTimer = setTimeout(() => commitNotebookDraft(), 260);
         };
+
+        if (typeof document !== 'undefined') {
+            document.addEventListener('paste', (e) => {
+                if (!notebookEditMode) return;
+                const host = e.target?.closest?.('#notebook-markdown-live, #notebook-editor');
+                if (!host) return;
+                const fullText = (host.textContent || '').replace(/\s+/g, '');
+                const selectedText = (window.getSelection?.()?.toString() || '').replace(/\s+/g, '');
+                if (fullText.length >= 20 && selectedText.length >= fullText.length * 0.85) {
+                    notebookContentCleared = true;
+                }
+            }, true);
+        }
 
         window.saveNotebookDraft = () => {
             clearTimeout(notebookAutosaveTimer);

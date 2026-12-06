@@ -489,3 +489,19 @@ test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neur
     const enGb = c.pickMicrosoftNeuralVoice('en-GB-SoniaNeural');
     assert.equal(enGb.lang, 'en-GB');
 });
+
+test('pruneNotebookAnnotations removes orphaned quotes and clears all on full-text replace', () => {
+    const c = vm.createContext({});
+    vm.runInContext(source('function pruneNotebookAnnotations('), c);
+    const anns = [
+        { id: 'a1', quote: '客观性、普遍性、多样性、条件性' },
+        { id: 'a2', quote: '已删除的旧句子' }
+    ];
+    // Partial edit: keeps matching quote, drops deleted quote
+    const kept = Array.from(c.pruneNotebookAnnotations(anns, '联系具有客观性、普遍性、多样性、条件性。', false));
+    assert.deepEqual(kept.map(a => a.id), ['a1']);
+
+    // Full-text clear/replace: clears all old annotations even if same phrase reappears
+    const cleared = Array.from(c.pruneNotebookAnnotations(anns, '联系具有客观性、普遍性、多样性、条件性。', true));
+    assert.deepEqual(cleared, []);
+});
