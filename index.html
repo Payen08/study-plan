@@ -6412,8 +6412,8 @@
         .nb-ann-pop-quote[data-color="blue"] { border-left-color: #60a5fa; }
         .nb-ann-pop-quote[data-color="pink"] { border-left-color: #f472b6; }
 
-        .nb-ann-pop-textarea,
-        body.hero-ui .nb-ann-pop-textarea {
+        #nb-annotation-popover .nb-ann-pop-textarea,
+        body.hero-ui #nb-annotation-popover .nb-ann-pop-textarea {
             width: 100%;
             min-height: 82px;
             padding: 11px 13px !important;
@@ -6429,11 +6429,11 @@
             transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
         }
 
-        .nb-ann-pop-textarea:focus,
-        body.hero-ui .nb-ann-pop-textarea:focus {
-            border-color: color-mix(in srgb, var(--accent, #006fee) 45%, transparent) !important;
+        #nb-annotation-popover .nb-ann-pop-textarea:focus,
+        body.hero-ui #nb-annotation-popover .nb-ann-pop-textarea:focus {
+            border-color: color-mix(in srgb, var(--accent, #006fee) 35%, transparent) !important;
             background: var(--surface, #fff) !important;
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #006fee) 12%, transparent) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #006fee) 10%, transparent) !important;
             outline: none !important;
         }
 
@@ -6498,12 +6498,12 @@
         }
 
         .nb-ann-pop-btn.danger {
-            background: transparent;
-            color: var(--muted, #71717a);
+            background: rgba(243, 18, 96, 0.08);
+            color: #f31260;
         }
 
         .nb-ann-pop-btn.danger:hover {
-            background: rgba(243, 18, 96, 0.1);
+            background: rgba(243, 18, 96, 0.16);
             color: #f31260;
         }
 
@@ -6568,7 +6568,24 @@
             display: flex;
             flex-direction: column;
             gap: 2px;
-            padding: 0 4px;
+            padding: 4px 8px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .nb-tts-info:hover {
+            background: var(--surface-secondary, #f4f4f5);
+        }
+
+        @keyframes nbTtsFlash {
+            0% { background-color: rgba(0, 111, 238, 0.18); }
+            100% { background-color: transparent; }
+        }
+
+        .nb-tts-flash {
+            border-radius: 8px;
+            animation: nbTtsFlash 1.6s ease-out;
         }
 
         .nb-tts-meta {
@@ -9291,7 +9308,7 @@
                             <button type="button" class="nb-tts-ctrl" onclick="stepNotebookTts(-1)" title="上一段" aria-label="上一段"><i class="fas fa-step-backward"></i></button>
                             <button type="button" id="nb-tts-play-btn" class="nb-tts-ctrl primary" onclick="toggleNotebookTtsPlayPause()" title="播放或暂停" aria-label="播放或暂停"><i class="fas fa-play"></i></button>
                             <button type="button" class="nb-tts-ctrl" onclick="stepNotebookTts(1)" title="下一段" aria-label="下一段"><i class="fas fa-step-forward"></i></button>
-                            <div class="nb-tts-info">
+                            <div class="nb-tts-info" role="button" tabindex="0" onclick="scrollToCurrentTtsSegment()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();scrollToCurrentTtsSegment()}" title="点击定位到当前朗读位置">
                                 <div class="nb-tts-meta">
                                     <span id="nb-tts-voice-label">微软神经网络语音</span>
                                     <span id="nb-tts-progress">0 / 0</span>
@@ -13468,8 +13485,16 @@
             }
         }
 
-        async function speakSegmentWithEdgeNeural(text, cfg, token) {
-            const res = await fetch(STUDY_TTS_ENDPOINT, {
+        const notebookTtsPrefetchCache = new Map();
+
+        function getNotebookTtsCacheKey(text, cfg) {
+            return `${cfg.voice || 'zh-CN-XiaoxiaoNeural'}|${notebookTtsState.rate || 1}|${text}`;
+        }
+
+        function fetchEdgeNeuralBlob(text, cfg) {
+            const key = getNotebookTtsCacheKey(text, cfg);
+            if (notebookTtsPrefetchCache.has(key)) return notebookTtsPrefetchCache.get(key);
+            const promise = fetch(STUDY_TTS_ENDPOINT, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -13481,10 +13506,33 @@
                     voice: cfg.voice || 'zh-CN-XiaoxiaoNeural',
                     rate: notebookTtsState.rate || 1.0
                 })
+            }).then(async res => {
+                if (!res.ok) throw new Error(`Edge TTS HTTP ${res.status}`);
+                return await res.blob();
+            }).catch(err => {
+                notebookTtsPrefetchCache.delete(key);
+                throw err;
             });
-            if (!res.ok) throw new Error(`Edge TTS HTTP ${res.status}`);
-            const blob = await res.blob();
+            notebookTtsPrefetchCache.set(key, promise);
+            if (notebookTtsPrefetchCache.size > 16) {
+                const firstKey = notebookTtsPrefetchCache.keys().next().value;
+                if (firstKey) notebookTtsPrefetchCache.delete(firstKey);
+            }
+            return promise;
+        }
+
+        function prefetchUpcomingNotebookTts(cfg) {
+            if (cfg.engine !== 'neural') return;
+            for (let offset = 1; offset <= 2; offset++) {
+                const nextText = notebookTtsState.segments[notebookTtsState.index + offset];
+                if (nextText) fetchEdgeNeuralBlob(nextText, cfg).catch(() => {});
+            }
+        }
+
+        async function speakSegmentWithEdgeNeural(text, cfg, token) {
+            const blob = await fetchEdgeNeuralBlob(text, cfg);
             if (token !== notebookTtsState.token) return;
+            prefetchUpcomingNotebookTts(cfg);
             releaseNotebookTtsAudio();
             const url = URL.createObjectURL(blob);
             const audio = new Audio(url);
@@ -13498,6 +13546,26 @@
             };
             await audio.play();
         }
+
+        window.scrollToCurrentTtsSegment = () => {
+            const text = notebookTtsState.segments[notebookTtsState.index];
+            if (!text || !notebookEditor || typeof notebookEditor.querySelectorAll !== 'function') return;
+            const norm = s => String(s || '').replace(/\s+/g, '');
+            const target = norm(text);
+            const head = target.slice(0, Math.min(18, target.length));
+            const blocks = Array.from(notebookEditor.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, tr'));
+            let matched = blocks.find(el => norm(el.textContent).includes(target));
+            if (!matched && head.length >= 2) {
+                matched = blocks.find(el => norm(el.textContent).includes(head));
+            }
+            if (matched && typeof matched.scrollIntoView === 'function') {
+                matched.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                matched.classList.remove('nb-tts-flash');
+                void matched.offsetWidth;
+                matched.classList.add('nb-tts-flash');
+                setTimeout(() => matched.classList.remove('nb-tts-flash'), 1700);
+            }
+        };
 
         function speakSegmentWithBrowser(text, cfg, token) {
             if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
