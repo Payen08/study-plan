@@ -5934,6 +5934,7 @@
         }
 
         .notebook-modal .modal-header {
+            position: relative;
             background: #fff !important;
             min-height: 60px;
             padding: 12px 20px !important;
@@ -6061,11 +6062,66 @@
             padding: 0 13px !important;
         }
 
-        #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, .notebook-close-btn),
-        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, .notebook-close-btn) {
+        #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, #notebook-more-btn, .notebook-close-btn),
+        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, #notebook-more-btn, .notebook-close-btn) {
             width: 40px !important;
             min-width: 40px !important;
             padding: 0 !important;
+        }
+
+        #notebook-more-btn {
+            display: none !important;
+        }
+
+        .nb-more-menu {
+            position: absolute;
+            top: calc(100% + 4px);
+            right: 12px;
+            z-index: 40;
+            min-width: 164px;
+            padding: 6px;
+            border-radius: 16px;
+            border: 1px solid color-mix(in srgb, var(--foreground, #18181b) 8%, transparent);
+            background: color-mix(in srgb, var(--surface, #fff) 96%, transparent);
+            box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(18px) saturate(1.4);
+            -webkit-backdrop-filter: blur(18px) saturate(1.4);
+            display: none;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .nb-more-menu.open { display: flex; }
+
+        .nb-more-item {
+            width: 100%;
+            height: 40px;
+            min-height: 40px !important;
+            padding: 0 12px;
+            border: 0;
+            border-radius: 11px;
+            background: transparent;
+            color: var(--foreground, #18181b);
+            font-size: 13.5px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+
+        .nb-more-item:hover {
+            background: var(--surface-secondary, #f4f4f5);
+        }
+
+        .nb-more-item.danger {
+            color: #f31260;
+        }
+
+        .nb-more-item.danger:hover {
+            background: rgba(243, 18, 96, 0.1);
         }
 
         #notebook-modal .notebook-modal-head-actions > :is(.kb-entry, .notebook-entry-action-btn, .notebook-close-btn):hover,
@@ -7785,44 +7841,51 @@
             }
 
             #notebook-modal.nb-step-editor .notebook-modal-head-actions {
-                gap: 4px;
+                gap: 6px;
             }
 
             #notebook-modal.nb-step-editor .kb-entry,
-            #notebook-modal.nb-step-editor .notebook-subject-move-select,
-            #notebook-modal.nb-step-editor .notebook-folder-move-select {
+            #notebook-modal.nb-step-editor .notebook-folder-move-select,
+            #notebook-modal.nb-step-editor #notebook-tts-btn,
+            #notebook-modal.nb-step-editor #notebook-mode-btn,
+            #notebook-modal.nb-step-editor #notebook-delete-btn {
                 display: none !important;
             }
 
+            #notebook-modal.nb-step-editor #notebook-more-btn {
+                display: inline-flex !important;
+            }
+
             #notebook-modal.nb-step-editor .notebook-subject-move-select {
-                max-width: 72px;
-                height: 32px;
-                padding: 4px 22px 4px 9px;
-                background-position: right 6px center;
-                font-size: 12px;
-                border-radius: 10px;
+                display: block !important;
+                max-width: 88px;
+                height: 36px;
+                padding: 4px 24px 4px 10px;
+                background-position: right 8px center;
+                font-size: 12.5px;
+                border-radius: 11px;
             }
 
             #notebook-modal.nb-step-editor .notebook-modal-head-actions > :is(.notebook-entry-action-btn, .notebook-close-btn),
             body.hero-ui #notebook-modal.nb-step-editor .notebook-modal-head-actions > :is(.notebook-entry-action-btn, .notebook-close-btn) {
-                width: 32px !important;
-                min-width: 32px !important;
-                height: 32px !important;
-                min-height: 32px !important;
+                width: 36px !important;
+                min-width: 36px !important;
+                height: 36px !important;
+                min-height: 36px !important;
                 padding: 0 !important;
-                border-radius: 10px !important;
+                border-radius: 11px !important;
             }
 
             #notebook-modal.nb-step-editor .notebook-mobile-back {
-                width: 32px !important;
-                min-width: 32px !important;
-                height: 32px !important;
-                min-height: 32px !important;
+                width: 36px !important;
+                min-width: 36px !important;
+                height: 36px !important;
+                min-height: 36px !important;
             }
 
             #notebook-modal.nb-step-editor .nb-solar-icon {
-                width: 16px;
-                height: 16px;
+                width: 17px;
+                height: 17px;
             }
         }
 
@@ -9439,8 +9502,25 @@
                     <button id="notebook-delete-btn" class="notebook-entry-action-btn danger" onclick="deleteCurrentNotebookEntry()" title="删除当前笔记">
                         <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5001 6H3.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M18.8332 8.5L18.3732 15.3991C18.1962 18.054 18.1077 19.3815 17.2427 20.1907C16.3777 21 15.0473 21 12.3865 21H11.6132C8.95235 21 7.62195 21 6.75694 20.1907C5.89194 19.3815 5.80344 18.054 5.62644 15.3991L5.1665 8.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M9.5 11L10 16" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M14.5 11L14 16" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M6.5 6C6.55588 6 6.58382 6 6.60915 5.99936C7.43259 5.97849 8.15902 5.45491 8.43922 4.68032C8.44784 4.65649 8.45667 4.62999 8.47434 4.57697L8.57143 4.28571L8.57143 4.2857C8.65431 4.03708 8.69575 3.91275 8.75071 3.8072C8.97001 3.38607 9.37574 3.09364 9.84461 3.01877C9.96213 3 10.0932 3 10.3553 3H13.6447C13.9068 3 14.0379 3 14.1554 3.01877C14.6243 3.09364 15.03 3.38607 15.2493 3.8072C15.3043 3.91276 15.3457 4.03708 15.4286 4.28571L15.5257 4.57697L15.5258 4.57733C15.5433 4.63004 15.5522 4.65656 15.5608 4.68032C15.841 5.45491 16.5674 5.97849 17.3909 5.99936C17.4162 6 17.4441 6 17.5 6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
                     </button>
+                    <button id="notebook-more-btn" class="notebook-entry-action-btn" onclick="toggleNotebookMoreMenu(event)" title="更多操作" aria-label="更多操作" aria-expanded="false">
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="12" r="1.75" fill="currentColor"/><circle cx="12" cy="12" r="1.75" fill="currentColor"/><circle cx="19" cy="12" r="1.75" fill="currentColor"/></svg>
+                    </button>
                     <button onclick="closeNotebookModal()"
                         class="notebook-close-btn w-8 h-8 rounded-full bg-slate-50 text-slate-400 hover:bg-slate-100 flex items-center justify-center transition text-xl">&times;</button>
+                </div>
+                <div id="notebook-more-menu" class="nb-more-menu" role="menu" aria-label="更多操作">
+                    <button type="button" class="nb-more-item" role="menuitem" onclick="closeNotebookMoreMenu(); toggleNotebookTts()">
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 17V12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5.89227 20.8275C6.73944 20.9945 7.16302 21.078 7.47564 20.9021C7.77572 20.6434 8 19.9078 8 19.0104V13.8446C8 12.698 7.82526 12.4323 7.4844 12.1095C7.21371 11.9535 6.84812 11.9896 6.11694 12.0617C4.88487 12.1831 4.26884 12.2439 3.82737 12.5764C3 13.6955 3 14.3395 3 15.6276V17.1933C3 19.1061 3.28198 19.5986 3.67416 20.0913C4.08652 20.4714 4.68844 20.5901 5.89227 20.8275Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.1077 20.8275C17.2606 20.9945 16.837 21.078 16.5244 20.9021C16.2243 20.6434 16 19.9078 16 19.0104V13.8446C16 12.698 16.1747 12.4323 16.5156 12.1095C16.7863 11.9535 17.1519 11.9896 17.8831 12.0617C19.1151 12.1831 19.7312 12.2439 20.1726 12.5764C21 13.6955 21 14.3395 21 15.6276V17.1933C21 19.1061 20.718 19.5986 20.3258 20.0913C19.9135 20.4714 19.3116 20.5901 18.1077 20.8275Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                        <span>语音朗读</span>
+                    </button>
+                    <button type="button" id="nb-more-mode-item" class="nb-more-item" role="menuitem" onclick="closeNotebookMoreMenu(); toggleNotebookEditMode()">
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 22H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13.8881 3.66293L14.6296 2.92142C15.8581 1.69286 17.85 1.69286 19.0786 2.92142C20.3071 4.14999 20.3071 6.14188 19.0786 7.37044L18.3371 8.11195M13.8881 3.66293L7.07106 10.4799C6.17992 11.4271 5.58107 12.396 5.13245 13.6167L4.04356 16.8833C3.94194 17.1882 4.02128 17.5243 4.2485 17.7515C4.47573 17.9787 4.81182 18.0581 5.11667 17.9564L8.38334 16.8675C9.60398 16.4189 10.5729 15.8201 11.5201 14.9289L18.3371 8.11195" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                        <span id="nb-more-mode-label">编辑笔记</span>
+                    </button>
+                    <button type="button" class="nb-more-item danger" role="menuitem" onclick="closeNotebookMoreMenu(); deleteCurrentNotebookEntry()">
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5001 6H3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.8332 8.5L18.3732 15.3991C18.1077 19.3815 17.2427 20.1907 16.3777 21H11.6132C7.62195 21 6.75694 20.1907 5.89194 19.3815L5.1665 8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.5 11L10 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14.5 11L14 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                        <span>删除笔记</span>
+                    </button>
                 </div>
             </div>
             <div class="notebook-layout">
@@ -13187,7 +13267,25 @@
             });
         }
 
+        window.toggleNotebookMoreMenu = (e) => {
+            e?.stopPropagation?.();
+            const menu = document.getElementById('notebook-more-menu');
+            const btn = document.getElementById('notebook-more-btn');
+            const modeLabel = document.getElementById('nb-more-mode-label');
+            if (!menu) return;
+            const willOpen = !menu.classList.contains('open');
+            menu.classList.toggle('open', willOpen);
+            btn?.setAttribute('aria-expanded', String(willOpen));
+            if (modeLabel) modeLabel.textContent = notebookEditMode ? '返回阅读' : '编辑笔记';
+        };
+
+        window.closeNotebookMoreMenu = () => {
+            document.getElementById('notebook-more-menu')?.classList.remove('open');
+            document.getElementById('notebook-more-btn')?.setAttribute('aria-expanded', 'false');
+        };
+
         window.notebookMobileBack = () => {
+            if (typeof window.closeNotebookMoreMenu === 'function') window.closeNotebookMoreMenu();
             if (typeof hideNotebookSelectionPopovers === 'function') hideNotebookSelectionPopovers();
             if (typeof window.closeNotebookFindBar === 'function') window.closeNotebookFindBar();
             if (notebookMobileStep === 'editor') {
@@ -14164,6 +14262,9 @@
                 }
                 if (!e.target?.closest?.('#nb-tts-bar')) {
                     document.getElementById('nb-tts-settings')?.classList.remove('open');
+                }
+                if (!e.target?.closest?.('#notebook-more-menu') && !e.target?.closest?.('#notebook-more-btn')) {
+                    window.closeNotebookMoreMenu?.();
                 }
             });
             notebookEditor?.addEventListener?.('mouseup', () => setTimeout(updateNotebookSelectionToolbar, 40));
