@@ -7363,6 +7363,43 @@
             border-color: #60a5fa;
         }
 
+        .notebook-import-inline-btn {
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 14px;
+            border: 1px solid #dbe6f2;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            cursor: pointer;
+            flex: 0 0 auto;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .notebook-import-inline-btn:hover {
+            background: #eef2f7;
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+
+        .notebook-import-inline-btn svg {
+            width: 16px;
+            height: 16px;
+            flex: 0 0 auto;
+        }
+
+        .notebook-side.nb-drop-active {
+            outline: 2px dashed var(--accent, #006fee);
+            outline-offset: -8px;
+            background: color-mix(in srgb, var(--accent, #006fee) 5%, var(--surface, #fff)) !important;
+        }
+
         #notebook-modal.nb-step-folders:not(.nb-searching) .notebook-view-toggle {
             display: none;
         }
@@ -7709,6 +7746,17 @@
             color: #93c5fd !important;
         }
 
+        body.dark-mode .notebook-import-inline-btn {
+            background: #18181b !important;
+            border-color: #3f3f46 !important;
+            color: #d4d4d8 !important;
+        }
+
+        body.dark-mode .notebook-import-inline-btn:hover {
+            background: #27272a !important;
+            color: #fafafa !important;
+        }
+
         body.dark-mode .notebook-entry-context {
             background: #27272a !important;
             color: #a1a1aa !important;
@@ -7810,9 +7858,10 @@
                 font-size: 12px;
             }
 
-            .notebook-add-inline-btn {
+            .notebook-add-inline-btn,
+            .notebook-import-inline-btn {
                 height: 38px;
-                padding: 0 12px;
+                padding: 0 11px;
                 border-radius: 12px;
                 font-size: 13px;
             }
@@ -9624,6 +9673,10 @@
                                     <i class="fas fa-bars" aria-hidden="true"></i>
                                 </button>
                             </div>
+                            <input type="file" id="notebook-md-file-input" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden onchange="handleNotebookMdFileChange(event)">
+                            <button type="button" class="notebook-import-inline-btn" onclick="triggerNotebookMdImport()" title="导入 Markdown 文档（支持多选或拖拽）" aria-label="导入 Markdown 文档">
+                                <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15L12 3M12 3L16 7.375M12 3L8 7.375" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 21H9C6.17157 21 4.75736 21 3.87868 20.1213C3 19.2426 3 17.8284 3 15V13C3 12.4477 3.44772 12 4 12C4.55228 12 5 12.4477 5 13V15C5 16.8856 5 17.8284 5.58579 18.4142C6.17157 19 7.11438 19 9 19H15C16.8856 19 17.8284 19 18.4142 18.4142C19 17.8284 19 16.8856 19 15V13C19 12.4477 19.4477 12 20 12C20.5523 12 21 12.4477 21 13V15C21 17.8284 21 19.2426 20.1213 20.1213C19.2426 21 17.8284 21 15 21Z" fill="currentColor"/></svg><span>导入<span class="notebook-add-inline-extra"> MD</span></span>
+                            </button>
                             <button type="button" class="notebook-add-inline-btn" onclick="createNotebookNote()" title="新建笔记">
                                 <i class="fas fa-plus" aria-hidden="true"></i><span>新建<span class="notebook-add-inline-extra">笔记</span></span>
                             </button>
@@ -15353,6 +15406,124 @@
             renderNotebookList();
             setNotebookMobileStep('notes');
         };
+
+        function parseImportedMarkdownFile(fileName, rawText) {
+            let markdown = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+            let fmTitle = '';
+            const fmMatch = markdown.match(/^---\n([\s\S]*?)\n---\n?/);
+            if (fmMatch) {
+                const titleLine = fmMatch[1].match(/^\s*title\s*:\s*(.+)$/m);
+                if (titleLine) {
+                    fmTitle = titleLine[1].trim().replace(/^['"]|['"]$/g, '').trim();
+                }
+                markdown = markdown.slice(fmMatch[0].length).replace(/^\n+/, '');
+            }
+            const cleanFileTitle = String(fileName || '')
+                .replace(/\.(md|markdown|txt)$/i, '')
+                .trim();
+            const h1Match = markdown.match(/^\s*#\s+(.+)$/m);
+            const h1Title = h1Match ? h1Match[1].trim().replace(/\s+#+$/, '') : '';
+            const isGenericName = !cleanFileTitle || /^(untitled|document|note|新建文本文档|无标题)$/i.test(cleanFileTitle);
+            const title = fmTitle || (!isGenericName ? cleanFileTitle : (h1Title || cleanFileTitle || '导入的笔记'));
+            return { title, markdown: markdown.trim() };
+        }
+
+        window.triggerNotebookMdImport = () => {
+            const input = document.getElementById('notebook-md-file-input');
+            if (!input) return;
+            input.value = '';
+            input.click();
+        };
+
+        window.handleNotebookMdFileChange = async (event) => {
+            const files = Array.from(event?.target?.files || []);
+            if (event?.target) event.target.value = '';
+            if (!files.length) return;
+            await importNotebookMarkdownFiles(files);
+        };
+
+        async function importNotebookMarkdownFiles(files) {
+            const validFiles = Array.from(files || []).filter(f =>
+                f && (/\.(md|markdown|txt)$/i.test(f.name || '') || /^text\/(markdown|plain)/i.test(f.type || ''))
+            );
+            if (!validFiles.length) {
+                showToast('请选择 .md、.markdown 或 .txt 文档');
+                return;
+            }
+            if (notebookEditorDirty) commitNotebookDraft();
+            notebookEditorDirty = false;
+            ensureNotebookFolders();
+            const subjectType = notebookComposeSubject || getCategories()[0]?.type || 'study';
+            const folderId = notebookCurrentFolderId || getDefaultNotebookFolderId(subjectType);
+            const dateKey = getAutoNotebookDateKey();
+            const imported = [];
+            for (const file of validFiles) {
+                try {
+                    const text = await file.text();
+                    const parsed = parseImportedMarkdownFile(file.name, text);
+                    const html = StudyMarkdown.render(parsed.markdown || '');
+                    const entry = upsertNotebookEntry({
+                        dateKey,
+                        subjectType,
+                        folderId,
+                        title: parsed.title,
+                        format: 'markdown',
+                        markdown: parsed.markdown,
+                        html: html || '<p><br></p>'
+                    });
+                    if (entry) imported.push(entry);
+                } catch (err) {
+                    console.warn('导入 Markdown 失败:', file?.name, err);
+                }
+            }
+            if (!imported.length) {
+                showToast('❌ 导入失败，请检查文件编码是否为 UTF-8');
+                return;
+            }
+            refresh();
+            save();
+            renderNotebookList();
+            renderNotebookFolderMoveSelect();
+            if (imported.length === 1) {
+                if (typeof notebookReturnStep !== 'undefined' && notebookMobileStep !== 'editor') {
+                    notebookReturnStep = notebookMobileStep;
+                }
+                window.selectNotebookEntry(imported[0].id);
+                showToast(`✅ 已导入「${imported[0].title}」`);
+            } else {
+                showToast(`✅ 已导入 ${imported.length} 篇 Markdown 笔记`);
+            }
+        }
+
+        if (typeof document !== 'undefined') {
+            const sideEl = document.querySelector('#notebook-modal .notebook-side');
+            if (sideEl) {
+                let dragDepth = 0;
+                sideEl.addEventListener('dragenter', (e) => {
+                    if (!e.dataTransfer?.types?.includes('Files')) return;
+                    e.preventDefault();
+                    dragDepth++;
+                    sideEl.classList.add('nb-drop-active');
+                });
+                sideEl.addEventListener('dragover', (e) => {
+                    if (!e.dataTransfer?.types?.includes('Files')) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                });
+                sideEl.addEventListener('dragleave', () => {
+                    dragDepth = Math.max(0, dragDepth - 1);
+                    if (dragDepth === 0) sideEl.classList.remove('nb-drop-active');
+                });
+                sideEl.addEventListener('drop', (e) => {
+                    dragDepth = 0;
+                    sideEl.classList.remove('nb-drop-active');
+                    const files = Array.from(e.dataTransfer?.files || []);
+                    if (!files.length) return;
+                    e.preventDefault();
+                    importNotebookMarkdownFiles(files);
+                });
+            }
+        }
 
         window.createNotebookNote = () => {
             if (notebookEditorDirty) commitNotebookDraft();

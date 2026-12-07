@@ -505,3 +505,20 @@ test('pruneNotebookAnnotations removes orphaned quotes and clears all on full-te
     const cleared = Array.from(c.pruneNotebookAnnotations(anns, '联系具有客观性、普遍性、多样性、条件性。', true));
     assert.deepEqual(cleared, []);
 });
+
+test('parseImportedMarkdownFile extracts title from frontmatter, filename, or H1 and strips BOM', () => {
+    const c = vm.createContext({});
+    vm.runInContext(source('function parseImportedMarkdownFile('), c);
+
+    const fromFile = c.parseImportedMarkdownFile('337关键词速记.md', '\uFEFF# 模块一\r\n内容');
+    assert.equal(fromFile.title, '337关键词速记');
+    assert.equal(fromFile.markdown, '# 模块一\n内容');
+
+    const fromFm = c.parseImportedMarkdownFile('notes.md', '---\ntitle: "政治分析题"\ntags: [马原]\n---\n\n正文内容');
+    assert.equal(fromFm.title, '政治分析题');
+    assert.equal(fromFm.markdown, '正文内容');
+
+    const fromH1 = c.parseImportedMarkdownFile('Untitled.md', '# 英语图表作文模板\n第一段');
+    assert.equal(fromH1.title, '英语图表作文模板');
+    assert.equal(fromH1.markdown, '# 英语图表作文模板\n第一段');
+});
