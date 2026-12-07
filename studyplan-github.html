@@ -7,6 +7,7 @@
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>冲刺计划 Pro</title>
 
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="冲刺计划">
@@ -11656,9 +11657,15 @@
             if (localBackup) {
                 try {
                     localState = JSON.parse(localBackup);
-                    // 保存备份（防止后续操作破坏原始本地数据）
-                    localStorage.setItem('study_v2_backup', localBackup);
-                } catch (e) { console.warn('本地数据解析失败'); }
+                } catch (e) { console.warn('本地数据解析失败:', e?.message || e); }
+                if (localState) {
+                    try {
+                        // 保存备份（容量不足时静默跳过，IndexedDB 已有完整备份）
+                        localStorage.setItem('study_v2_backup', localBackup);
+                    } catch (_) {
+                        try { localStorage.removeItem('study_v2_backup'); } catch (__) {}
+                    }
+                }
             }
 
             // init 已恢复本地/IndexedDB 数据。拉取期间保持当前内容，
