@@ -208,7 +208,18 @@ async function synthesizeEdgeTls(
     const rateStr = `${pct >= 0 ? "+" : ""}${pct}%`;
     const langMatch = voice.match(/^[a-z]{2}-[A-Z]{2}/);
     const lang = langMatch ? langMatch[0] : (/^en-/i.test(voice) ? "en-US" : "zh-CN");
-    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${voice}"><prosody rate="${rateStr}" pitch="+0Hz" volume="+0%">${escapeXml(text)}</prosody></voice></speak>`;
+    const normalizedText = /^en-/i.test(voice)
+      ? text
+          .replace(/[，、]/g, ", ")
+          .replace(/：/g, ": ")
+          .replace(/；/g, "; ")
+          .replace(/。/g, ". ")
+          .replace(/！/g, "! ")
+          .replace(/？/g, "? ")
+          .replace(/\s{2,}/g, " ")
+          .trim()
+      : text;
+    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${voice}"><prosody rate="${rateStr}" pitch="+0Hz" volume="+0%">${escapeXml(normalizedText)}</prosody></voice></speak>`;
 
     await writeAll(
       conn,

@@ -14020,30 +14020,34 @@
             'en-GB-RyanNeural'
         ]);
 
-        function resolveNotebookTtsVoice(text, preferredVoice) {
+        function resolveNotebookTtsVoice(textOrSegments, preferredVoice) {
             const baseVoice = String(preferredVoice || 'zh-CN-XiaoxiaoNeural');
-            const raw = String(text || '');
+            const raw = Array.isArray(textOrSegments) ? textOrSegments.join(' ') : String(textOrSegments || '');
             const cjkCount = (raw.match(/[\u4e00-\u9fff]/g) || []).length;
             const latinCount = (raw.match(/[A-Za-z]/g) || []).length;
             const isMale = MALE_TTS_VOICE_IDS.has(baseVoice);
             const isEnVoice = /^en-/i.test(baseVoice);
-            const isMultilingual = /MultilingualNeural$/i.test(baseVoice);
 
-            // 中文音色遇到纯英文 / 英文为主 / 大段中英混排时，自动切换原生美式双语神经网络音色
+            // 只有整篇几乎为纯英文（无中文或极少量中文标题）时，才把默认中文音色自动切换为单一原生美语音色；
+            // 中英混排笔记始终保持同一个中文音色，避免两种声音来回切换以及美语音色读中文停顿怪异。
             if (!isEnVoice) {
-                const mostlyEnglish = latinCount >= 4 && (cjkCount === 0 || latinCount >= cjkCount * 2.5);
-                const heavyMixedEnglish = cjkCount > 0 && latinCount >= 20 && latinCount >= cjkCount * 1.2;
-                if (mostlyEnglish || heavyMixedEnglish) {
+                const essentiallyPureEnglish = latinCount >= 16 && (cjkCount === 0 || latinCount >= cjkCount * 20);
+                if (essentiallyPureEnglish) {
                     return isMale ? 'en-US-AndrewMultilingualNeural' : 'en-US-AvaMultilingualNeural';
                 }
-                return baseVoice;
-            }
-
-            // 单语英文音色遇到纯中文段落时，自动切回自然中文音色
-            if (!isMultilingual && cjkCount >= 4 && latinCount < cjkCount) {
-                return isMale ? 'zh-CN-YunxiNeural' : 'zh-CN-XiaoxiaoNeural';
             }
             return baseVoice;
+        }
+
+        function getActiveNotebookTtsVoice(cfg) {
+            const baseVoice = cfg?.voice || 'zh-CN-XiaoxiaoNeural';
+            if (notebookTtsState.resolvedVoice && notebookTtsState.resolvedVoiceBase === baseVoice) {
+                return notebookTtsState.resolvedVoice;
+            }
+            const resolved = resolveNotebookTtsVoice(notebookTtsState.segments || [], baseVoice);
+            notebookTtsState.resolvedVoice = resolved;
+            notebookTtsState.resolvedVoiceBase = baseVoice;
+            return resolved;
         }
 
         function loadNotebookTtsConfig() {
@@ -14145,6 +14149,8 @@
             const cfg = loadNotebookTtsConfig();
             if (cfg.engine === 'neural') persistNotebookTtsConfig({ voice: value });
             else persistNotebookTtsConfig({ browserVoice: value });
+            notebookTtsState.resolvedVoice = null;
+            notebookTtsState.resolvedVoiceBase = null;
             updateNotebookTtsBarUI();
             if (notebookTtsState.playing && !notebookTtsState.paused) playCurrentNotebookTtsSegment();
         };
@@ -14246,14 +14252,13 @@
             if (rateBtn) rateBtn.textContent = `${Number(notebookTtsState.rate).toFixed(2).replace(/\.00$/, '')}x`;
             if (voiceLabel) {
                 const cfg = loadNotebookTtsConfig();
-                const curText = notebookTtsState.segments[notebookTtsState.index] || '';
-                const activeVoice = resolveNotebookTtsVoice(curText, cfg.voice);
+                const activeVoice = getActiveNotebookTtsVoice(cfg);
                 if (cfg.engine === 'neural') {
                     const matched = NEURAL_TTS_VOICES.find(v => v.id === activeVoice);
                     const autoSwitched = activeVoice !== (cfg.voice || 'zh-CN-XiaoxiaoNeural');
                     const name = matched ? matched.label.split(' · ')[0] : '微软神经网络';
                     voiceLabel.textContent = autoSwitched
-                        ? `${name} · 自动${/^en-/i.test(activeVoice) ? '美音' : '中文'}`
+                        ? `${name} · 自动美音`
                         : `${name} · 微软神经网络`;
                 } else {
                     const bv = pickMicrosoftNeuralVoice(activeVoice);
@@ -14574,12 +14579,12 @@
         const notebookTtsPrefetchCache = new Map();
 
         function getNotebookTtsCacheKey(text, cfg) {
-            const voice = resolveNotebookTtsVoice(text, cfg.voice);
+            const voice = getActiveNotebookTtsVoice(cfg);
             return `${voice}|${text}`;
         }
 
         function fetchEdgeNeuralBlob(text, cfg) {
-            const voice = resolveNotebookTtsVoice(text, cfg.voice);
+            const voice = getActiveNotebookTtsVoice(cfg);
             const key = getNotebookTtsCacheKey(text, cfg);
             if (notebookTtsPrefetchCache.has(key)) return notebookTtsPrefetchCache.get(key);
             const promise = fetch(STUDY_TTS_ENDPOINT, {
@@ -14675,7 +14680,7 @@
             window.speechSynthesis.cancel();
             const segMap = prepareNotebookTtsHighlight(text);
             const utter = new SpeechSynthesisUtterance(text);
-            const resolvedVoiceId = resolveNotebookTtsVoice(text, cfg.voice);
+            const resolvedVoiceId = getActiveNotebookTtsVoice(cfg);
             const voice = pickMicrosoftNeuralVoice(resolvedVoiceId);
             if (voice) {
                 utter.voice = voice;
@@ -14778,6 +14783,8 @@
             syncNotebookTtsSettingsUI();
             notebookTtsState.open = true;
             notebookTtsState.lastBlockIdx = -1;
+            notebookTtsState.resolvedVoice = null;
+            notebookTtsState.resolvedVoiceBase = null;
             notebookTtsState.segments = segments;
             notebookTtsState.segmentEls = Array.isArray(segments._els) ? segments._els : [];
             notebookTtsState.index = Math.max(0, Math.min(segments.length - 1, startIndex || 0));

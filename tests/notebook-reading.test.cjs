@@ -465,7 +465,7 @@ test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neur
     const yunxi = c.pickMicrosoftNeuralVoice('zh-CN-YunxiNeural');
     assert.match(yunxi.name, /Microsoft Yunxi Online \(Natural\)/);
 
-    // Auto-switch English segments from zh-CN voices to native US Multilingual Neural voices
+    // Pure English notes auto-switch from zh-CN to native US voice; mixed CN+EN stays single consistent zh-CN voice
     assert.equal(
         c.resolveNotebookTtsVoice('The chart illustrates the rapid growth of renewable energy.', 'zh-CN-XiaoxiaoNeural'),
         'en-US-AvaMultilingualNeural'
@@ -473,6 +473,10 @@ test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neur
     assert.equal(
         c.resolveNotebookTtsVoice('The chart illustrates the rapid growth of renewable energy.', 'zh-CN-YunxiNeural'),
         'en-US-AndrewMultilingualNeural'
+    );
+    assert.equal(
+        c.resolveNotebookTtsVoice(['第一段：图表描述。', 'The chart illustrates the trend.'], 'zh-CN-XiaoxiaoNeural'),
+        'zh-CN-XiaoxiaoNeural'
     );
     assert.equal(
         c.resolveNotebookTtsVoice('坚持系统观念与辩证思维。', 'zh-CN-XiaoxiaoNeural'),
