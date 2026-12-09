@@ -1,0 +1,1644 @@
+// ================= 试卷库 · PDF 阅读与 iPad 画笔批改 =================
+(function () {
+    'use strict';
+
+    const DB_NAME = 'study_exam_papers_v1';
+    const DB_VERSION = 1;
+    const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    const PDFJS_WORKER_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const INK_COLORS = [
+        { id: 'red', hex: '#ef4444', label: '批改红' },
+        { id: 'ink', hex: '#18181b', label: '钢笔黑' },
+        { id: 'blue', hex: '#006fee', label: '笔记蓝' },
+        { id: 'green', hex: '#16a34a', label: '订正绿' },
+        { id: 'yellow', hex: '#facc15', label: '荧光黄' }
+    ];
+
+    const STROKE_WIDTHS = [
+        { id: 'thin', label: '细', factor: 0.0024 },
+        { id: 'mid', label: '中', factor: 0.0045 },
+        { id: 'thick', label: '粗', factor: 0.0085 }
+    ];
+
+    const state = {
+        dbPromise: null,
+        pdfJsPromise: null,
+        open: false,
+        step: 'library', // 'library' | 'viewer'
+        papers: [],
+        subjectFilter: 'all',
+        searchQuery: '',
+        activePaper: null,
+        pdfDoc: null,
+        currentPage: 1,
+        viewMode: 'single', // 'single' | 'double'
+        zoom: 1.0,
+        tool: 'browse', // 'browse' | 'pen' | 'highlighter' | 'eraser'
+        color: '#ef4444',
+        widthFactor: 0.0045,
+        pencilOnly: false,
+        fullscreen: true,
+        relinkTargetKey: null,
+        activeBlobUrl: null,
+        strokesByPage: new Map(), // pageNum -> Stroke[]
+        redoByPage: new Map(),    // pageNum -> Stroke[]
+        renderToken: 0,
+        cloudSyncTimer: null
+    };
+
+    function normalizePaperKey(title) {
+        return String(title || '')
+            .replace(/\.pdf$/i, '')
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, ' ');
+    }
+
+    function compactStrokesMap(strokesByPage) {
+        const pages = {};
+        strokesByPage.forEach((strokes, pageNum) => {
+            if (!Array.isArray(strokes) || !strokes.length) return;
+            pages[String(pageNum)] = strokes.map(s => {
+                const flatPts = [];
+                (s.points || []).forEach(p => {
+                    flatPts.push(Math.round((Number(p.x) || 0) * 10000), Math.round((Number(p.y) || 0) * 10000));
+                });
+                return {
+                    t: s.tool === 'highlighter' ? 'h' : 'p',
+                    c: s.color || '#ef4444',
+                    w: Math.round((Number(s.widthFactor) || 0.0045) * 10000),
+                    pts: flatPts
+                };
+            });
+        });
+        return pages;
+    }
+
+    function expandCloudStrokes(pagesObj) {
+        const map = new Map();
+        if (!pagesObj || typeof pagesObj !== 'object') return map;
+        Object.entries(pagesObj).forEach(([pageStr, list]) => {
+            const pageNum = Number(pageStr);
+            if (!Number.isFinite(pageNum) || !Array.isArray(list)) return;
+            const strokes = list.map(item => {
+                const flat = Array.isArray(item.pts) ? item.pts : [];
+                const points = [];
+                for (let i = 0; i + 1 < flat.length; i += 2) {
+                    points.push({ x: flat[i] / 10000, y: flat[i + 1] / 10000, p: 0.5 });
+                }
+                return {
+                    tool: item.t === 'h' ? 'highlighter' : 'pen',
+                    color: item.c || '#ef4444',
+                    widthFactor: (Number(item.w) || 45) / 10000,
+                    points
+                };
+            }).filter(s => s.points.length > 0);
+            if (strokes.length) map.set(pageNum, strokes);
+        });
+        return map;
+    }
+
+    function readCloudExamPapers() {
+        try {
+            return window.StudyExamCloudBridge?.read?.() || {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function scheduleCloudStrokeSync(paper) {
+        if (!paper || !window.StudyExamCloudBridge?.write) return;
+        const paperKey = paper.paperKey || normalizePaperKey(paper.title);
+        clearTimeout(state.cloudSyncTimer);
+        state.cloudSyncTimer = setTimeout(() => {
+            const pages = compactStrokesMap(state.strokesByPage);
+            const strokeCount = Object.values(pages).reduce((s, arr) => s + arr.length, 0);
+            window.StudyExamCloudBridge.write(paperKey, {
+                paperKey,
+                title: paper.title || '未命名试卷',
+                subjectType: paper.subjectType || 'cat-4',
+                lastPage: state.currentPage || 1,
+                viewMode: state.viewMode || 'single',
+                strokeCount,
+                pages,
+                updatedAt: new Date().toISOString()
+            });
+        }, 450);
+    }
+
+    // ---------- IndexedDB ----------
+    function openDb() {
+        if (state.dbPromise) return state.dbPromise;
+        state.dbPromise = new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('papers')) {
+                    db.createObjectStore('papers', { keyPath: 'id' });
+                }
+                if (!db.objectStoreNames.contains('strokes')) {
+                    const s = db.createObjectStore('strokes', { keyPath: 'id' });
+                    s.createIndex('paperId', 'paperId', { unique: false });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+        return state.dbPromise;
+    }
+
+    async function dbGetAll(storeName) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function dbGet(storeName, key) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function dbPut(storeName, value) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(value);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function dbDeletePaperAndStrokes(paperId) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(['papers', 'strokes'], 'readwrite');
+            tx.objectStore('papers').delete(paperId);
+            const idx = tx.objectStore('strokes').index('paperId');
+            const req = idx.openCursor(IDBKeyRange.only(paperId));
+            req.onsuccess = () => {
+                const cur = req.result;
+                if (cur) {
+                    cur.delete();
+                    cur.continue();
+                }
+            };
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function dbGetPaperStrokes(paperId) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction('strokes', 'readonly');
+            const idx = tx.objectStore('strokes').index('paperId');
+            const req = idx.getAll(IDBKeyRange.only(paperId));
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    // ---------- PDF.js Lazy Loader ----------
+    function ensurePdfJs() {
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_CDN;
+            return Promise.resolve(window.pdfjsLib);
+        }
+        if (state.pdfJsPromise) return state.pdfJsPromise;
+        state.pdfJsPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = PDFJS_CDN;
+            script.async = true;
+            script.onload = () => {
+                if (window.pdfjsLib) {
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_CDN;
+                    resolve(window.pdfjsLib);
+                } else {
+                    reject(new Error('PDF.js 加载失败'));
+                }
+            };
+            script.onerror = () => {
+                state.pdfJsPromise = null;
+                reject(new Error('无法加载 PDF 渲染引擎，请检查网络连接'));
+            };
+            document.head.appendChild(script);
+        });
+        return state.pdfJsPromise;
+    }
+
+    // ---------- Helpers ----------
+    function esc(text) {
+        return String(text || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function toast(msg) {
+        if (typeof window.showToast === 'function') window.showToast(msg);
+    }
+
+    function getSubjects() {
+        try {
+            if (typeof window.getCategories === 'function') return window.getCategories();
+        } catch (_) {}
+        return [
+            { type: 'cat-1', name: '政治' },
+            { type: 'cat-2', name: '英语' },
+            { type: 'cat-3', name: '337' },
+            { type: 'cat-0', name: '手绘' },
+            { type: 'cat-4', name: '学习' }
+        ];
+    }
+
+    function subjectName(type) {
+        const hit = getSubjects().find(c => c.type === type);
+        return hit ? hit.name : (type || '未分类');
+    }
+
+    function formatFileSize(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    // ---------- Modal Injection ----------
+    function ensureStylesAndDom() {
+        if (document.getElementById('exam-paper-modal')) return;
+
+        const style = document.createElement('style');
+        style.id = 'exam-paper-styles';
+        style.textContent = `
+            #exam-paper-modal {
+                z-index: 120;
+            }
+            #exam-paper-modal [hidden] {
+                display: none !important;
+            }
+            #exam-paper-modal.ep-fullscreen {
+                padding: 0 !important;
+                align-items: stretch !important;
+                justify-content: stretch !important;
+                background: var(--surface, #ffffff) !important;
+            }
+            #exam-paper-modal.ep-fullscreen .ep-dialog {
+                width: 100vw !important;
+                height: 100dvh !important;
+                border-radius: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            .ep-cloud-card {
+                border-style: dashed !important;
+                background: color-mix(in srgb, var(--accent, #006fee) 4%, var(--surface, #ffffff)) !important;
+            }
+            #exam-paper-modal .ep-dialog {
+                width: min(1320px, calc(100vw - 28px));
+                height: min(92vh, 920px);
+                max-width: none !important;
+                max-height: none !important;
+                padding: 0 !important;
+                border-radius: 24px !important;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+                background: var(--surface, #ffffff) !important;
+                border: 1px solid var(--border, rgba(15, 23, 42, 0.08)) !important;
+            }
+            .ep-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 12px 18px;
+                border-bottom: 1px solid var(--border, #e4e4e7);
+                background: var(--surface, #ffffff);
+                flex-shrink: 0;
+            }
+            .ep-head-left {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                min-width: 0;
+                flex: 1;
+            }
+            .ep-title {
+                font-size: 16px;
+                font-weight: 700;
+                color: var(--foreground, #11181c);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .ep-badge {
+                font-size: 11px;
+                font-weight: 600;
+                padding: 3px 9px;
+                border-radius: 999px;
+                background: var(--surface-secondary, #f4f4f5);
+                color: var(--muted, #71717a);
+                white-space: nowrap;
+            }
+            .ep-head-right {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                flex-shrink: 0;
+            }
+            .ep-icon-btn {
+                height: 36px !important;
+                min-height: 36px !important;
+                min-width: 36px !important;
+                padding: 0 11px !important;
+                border-radius: 12px !important;
+                border: none !important;
+                background: var(--surface-secondary, #f4f4f5) !important;
+                color: var(--foreground, #3f3f46) !important;
+                font-size: 13px !important;
+                font-weight: 600 !important;
+                display: inline-flex !important;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                cursor: pointer;
+                transition: background 0.15s ease, color 0.15s ease;
+            }
+            .ep-icon-btn:hover {
+                background: color-mix(in srgb, var(--foreground, #18181b) 10%, transparent) !important;
+            }
+            .ep-icon-btn.primary {
+                background: var(--accent, #006fee) !important;
+                color: #ffffff !important;
+            }
+            .ep-icon-btn.active {
+                background: var(--accent-soft, #e6f1fe) !important;
+                color: var(--accent, #006fee) !important;
+            }
+            .ep-icon-btn.danger {
+                background: rgba(243, 18, 96, 0.10) !important;
+                color: #f31260 !important;
+            }
+            .ep-icon-btn:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
+            .ep-segment {
+                display: inline-flex;
+                align-items: center;
+                padding: 3px;
+                border-radius: 12px;
+                background: var(--surface-secondary, #f4f4f5);
+                gap: 2px;
+            }
+            .ep-seg-btn {
+                height: 30px !important;
+                min-height: 30px !important;
+                padding: 0 11px !important;
+                border: none !important;
+                border-radius: 9px !important;
+                background: transparent !important;
+                color: var(--muted, #71717a) !important;
+                font-size: 12px !important;
+                font-weight: 600 !important;
+                cursor: pointer;
+                display: inline-flex !important;
+                align-items: center;
+                gap: 5px;
+                transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+            }
+            .ep-seg-btn.active {
+                background: var(--surface, #ffffff) !important;
+                color: var(--foreground, #11181c) !important;
+                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10);
+            }
+
+            /* Library view */
+            .ep-library {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                padding: 18px 20px 24px;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+            }
+            .ep-library.ep-drop-active {
+                outline: 2px dashed var(--accent, #006fee);
+                outline-offset: -8px;
+                background: color-mix(in srgb, var(--accent, #006fee) 4%, transparent);
+            }
+            .ep-filter-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: center;
+            }
+            .ep-chip {
+                height: 32px !important;
+                min-height: 32px !important;
+                padding: 0 13px !important;
+                border-radius: 999px !important;
+                border: 1px solid var(--border, #e4e4e7) !important;
+                background: var(--surface, #ffffff) !important;
+                color: var(--muted, #52525b) !important;
+                font-size: 12.5px !important;
+                font-weight: 600 !important;
+                cursor: pointer;
+                display: inline-flex !important;
+                align-items: center;
+            }
+            .ep-chip.active {
+                background: var(--accent-soft, #e6f1fe) !important;
+                border-color: color-mix(in srgb, var(--accent, #006fee) 35%, transparent) !important;
+                color: var(--accent, #006fee) !important;
+            }
+            .ep-toolbar {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+            }
+            .ep-search {
+                flex: 1;
+                height: 40px !important;
+                border-radius: 13px !important;
+                border: 1.5px solid transparent !important;
+                background: var(--surface-secondary, #f4f4f5) !important;
+                color: var(--foreground, #11181c) !important;
+                padding: 0 14px !important;
+                font-size: 13.5px !important;
+                outline: none !important;
+            }
+            .ep-search:focus {
+                background: var(--surface, #ffffff) !important;
+                border-color: var(--accent, #006fee) !important;
+            }
+            .ep-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+                gap: 14px;
+            }
+            .ep-card {
+                border-radius: 18px;
+                border: 1px solid var(--border, #e4e4e7);
+                background: var(--surface, #ffffff);
+                padding: 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                cursor: pointer;
+                transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            }
+            .ep-card:hover {
+                transform: translateY(-2px);
+                border-color: color-mix(in srgb, var(--accent, #006fee) 45%, transparent);
+                box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+            }
+            .ep-card-top {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            .ep-pdf-icon {
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
+                background: rgba(239, 68, 68, 0.10);
+                color: #ef4444;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 18px;
+                flex: 0 0 40px;
+            }
+            .ep-card-title {
+                font-size: 14px;
+                font-weight: 700;
+                color: var(--foreground, #11181c);
+                line-height: 1.4;
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+            .ep-card-meta {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                font-size: 11.5px;
+                color: var(--muted, #71717a);
+                margin-top: auto;
+            }
+            .ep-empty {
+                width: 100%;
+                box-sizing: border-box;
+                min-height: 280px;
+                border: 1.5px dashed var(--border, #d4d4d8);
+                border-radius: 20px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                padding: 32px;
+                text-align: center;
+                color: var(--muted, #71717a);
+            }
+
+            /* Viewer view */
+            .ep-viewer {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                background: #eef1f6;
+                position: relative;
+            }
+            body.dark-mode .ep-viewer {
+                background: #0c0c0f;
+            }
+            .ep-ink-bar {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 8px 14px;
+                background: var(--surface, #ffffff);
+                border-bottom: 1px solid var(--border, #e4e4e7);
+                flex-shrink: 0;
+            }
+            .ep-color-dot {
+                width: 24px !important;
+                height: 24px !important;
+                min-width: 24px !important;
+                min-height: 24px !important;
+                padding: 0 !important;
+                border-radius: 999px !important;
+                border: 2px solid transparent !important;
+                box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.16);
+                cursor: pointer;
+                transition: transform 0.12s ease, box-shadow 0.14s ease;
+            }
+            body.dark-mode .ep-color-dot {
+                box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
+            }
+            .ep-color-dot.active {
+                transform: scale(1.12);
+                box-shadow: 0 0 0 2px var(--surface, #fff), 0 0 0 4px var(--accent, #006fee);
+            }
+            body.dark-mode .ep-color-dot.active {
+                box-shadow: 0 0 0 2px #18181b, 0 0 0 4px var(--accent, #006fee);
+            }
+            .ep-divider {
+                width: 1px;
+                height: 20px;
+                background: var(--border, #e4e4e7);
+                margin: 0 2px;
+            }
+            .ep-stage {
+                flex: 1;
+                min-height: 0;
+                overflow: auto;
+                -webkit-overflow-scrolling: touch;
+                padding: 20px 18px 28px;
+                display: flex;
+                justify-content: center;
+                align-items: flex-start;
+            }
+            .ep-spread {
+                display: flex;
+                gap: 16px;
+                align-items: flex-start;
+                justify-content: center;
+            }
+            .ep-page-wrap {
+                position: relative;
+                background: #ffffff;
+                border-radius: 10px;
+                box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+                overflow: hidden;
+                flex-shrink: 0;
+            }
+            .ep-pdf-canvas {
+                display: block;
+                user-select: none;
+                -webkit-user-select: none;
+            }
+            .ep-ink-canvas {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                touch-action: auto;
+                cursor: grab;
+            }
+            .ep-viewer.drawing-active .ep-ink-canvas {
+                touch-action: none;
+                cursor: crosshair;
+            }
+            .ep-viewer.eraser-active .ep-ink-canvas {
+                touch-action: none;
+                cursor: cell;
+            }
+            .ep-page-num-pill {
+                position: absolute;
+                right: 10px;
+                bottom: 10px;
+                padding: 2px 8px;
+                border-radius: 999px;
+                background: rgba(15, 23, 42, 0.55);
+                color: #ffffff;
+                font-size: 11px;
+                font-weight: 600;
+                pointer-events: none;
+            }
+            .ep-footer {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 8px 16px;
+                background: var(--surface, #ffffff);
+                border-top: 1px solid var(--border, #e4e4e7);
+                flex-shrink: 0;
+            }
+            .ep-page-nav {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .ep-page-indicator {
+                font-size: 13px;
+                font-weight: 700;
+                color: var(--foreground, #11181c);
+                min-width: 68px;
+                text-align: center;
+            }
+            .ep-loading {
+                padding: 48px 20px;
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--muted, #71717a);
+            }
+
+            body.dark-mode #exam-paper-modal .ep-dialog,
+            body.dark-mode .ep-header,
+            body.dark-mode .ep-ink-bar,
+            body.dark-mode .ep-footer,
+            body.dark-mode .ep-card {
+                background: #18181b !important;
+                border-color: #27272a !important;
+            }
+            body.dark-mode .ep-seg-btn.active {
+                background: #27272a !important;
+                color: #fafafa !important;
+            }
+            @media (max-width: 768px) {
+                #exam-paper-modal {
+                    padding: 0 !important;
+                    align-items: stretch !important;
+                }
+                #exam-paper-modal .ep-dialog {
+                    width: 100vw !important;
+                    height: 100dvh !important;
+                    border-radius: 0 !important;
+                    border: none !important;
+                }
+                .ep-header {
+                    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+                }
+                .ep-footer {
+                    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+                }
+                .ep-hide-sm {
+                    display: none !important;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        const modal = document.createElement('div');
+        modal.id = 'exam-paper-modal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content ep-dialog">
+                <div class="ep-header">
+                    <div class="ep-head-left">
+                        <button type="button" id="ep-back-btn" class="ep-icon-btn" hidden aria-label="返回试卷列表">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <div id="ep-header-title" class="ep-title">试卷库 · PDF 批改</div>
+                        <span id="ep-header-badge" class="ep-badge">0 份试卷</span>
+                    </div>
+                    <div class="ep-head-right">
+                        <div id="ep-view-mode-seg" class="ep-segment" hidden role="group" aria-label="单双页切换">
+                            <button type="button" class="ep-seg-btn active" data-mode="single">单页</button>
+                            <button type="button" class="ep-seg-btn" data-mode="double">双页</button>
+                        </div>
+                        <button type="button" id="ep-relink-btn" class="ep-icon-btn ep-hide-sm" hidden title="从 iCloud / 本地重新选择新版 PDF，保留全部笔迹">
+                            <i class="fas fa-sync-alt"></i><span>更新 PDF</span>
+                        </button>
+                        <button type="button" id="ep-export-btn" class="ep-icon-btn ep-hide-sm" hidden title="导出当前页批注图">
+                            <i class="fas fa-download"></i><span>导出</span>
+                        </button>
+                        <button type="button" id="ep-fullscreen-btn" class="ep-icon-btn" title="切换全屏 / 窗口模式" aria-label="切换全屏或窗口模式">
+                            <i class="fas fa-compress"></i>
+                        </button>
+                        <button type="button" id="ep-close-btn" class="ep-icon-btn" aria-label="关闭">&times;</button>
+                    </div>
+                </div>
+
+                <!-- Library View -->
+                <div id="ep-library-view" class="ep-library">
+                    <div id="ep-subject-filters" class="ep-filter-row"></div>
+                    <div class="ep-toolbar">
+                        <input type="text" id="ep-search-input" class="ep-search" placeholder="搜索试卷名称或科目…">
+                        <input type="file" id="ep-file-input" accept=".pdf,application/pdf" multiple hidden>
+                        <button type="button" id="ep-upload-btn" class="ep-icon-btn primary">
+                            <i class="fas fa-cloud-upload-alt"></i><span>上传 PDF</span>
+                        </button>
+                    </div>
+                    <div id="ep-paper-grid" class="ep-grid"></div>
+                </div>
+
+                <!-- Viewer View -->
+                <div id="ep-viewer-view" class="ep-viewer" hidden>
+                    <div class="ep-ink-bar">
+                        <div class="ep-segment" id="ep-tool-seg" role="group" aria-label="批注工具">
+                            <button type="button" class="ep-seg-btn active" data-tool="browse" title="浏览滚动"><i class="fas fa-hand-paper"></i><span>浏览</span></button>
+                            <button type="button" class="ep-seg-btn" data-tool="pen" title="画笔批改"><i class="fas fa-pen"></i><span>画笔</span></button>
+                            <button type="button" class="ep-seg-btn" data-tool="highlighter" title="荧光笔"><i class="fas fa-highlighter"></i><span>荧光</span></button>
+                            <button type="button" class="ep-seg-btn" data-tool="eraser" title="橡皮擦"><i class="fas fa-eraser"></i><span>擦除</span></button>
+                        </div>
+                        <span class="ep-divider"></span>
+                        <div id="ep-color-row" style="display:inline-flex;align-items:center;gap:6px;">
+                            ${INK_COLORS.map((c, i) => `<button type="button" class="ep-color-dot${i === 0 ? ' active' : ''}" data-color="${c.hex}" title="${c.label}" style="background:${c.hex} !important;"></button>`).join('')}
+                        </div>
+                        <span class="ep-divider"></span>
+                        <div class="ep-segment" id="ep-width-seg" role="group" aria-label="笔触粗细">
+                            ${STROKE_WIDTHS.map((w, i) => `<button type="button" class="ep-seg-btn${i === 1 ? ' active' : ''}" data-width="${w.factor}">${w.label}</button>`).join('')}
+                        </div>
+                        <span class="ep-divider"></span>
+                        <button type="button" id="ep-pencil-only-btn" class="ep-icon-btn" title="开启后仅响应 Apple Pencil 书写，手指始终用于滚动">
+                            <i class="fas fa-pencil-alt"></i><span class="ep-hide-sm">仅 Pencil</span>
+                        </button>
+                        <button type="button" id="ep-undo-btn" class="ep-icon-btn" title="撤销一笔"><i class="fas fa-undo"></i></button>
+                        <button type="button" id="ep-redo-btn" class="ep-icon-btn" title="重做一笔"><i class="fas fa-redo"></i></button>
+                        <button type="button" id="ep-clear-page-btn" class="ep-icon-btn danger" title="清空当前页笔迹"><i class="fas fa-trash-alt"></i></button>
+                    </div>
+                    <div id="ep-stage" class="ep-stage">
+                        <div id="ep-spread" class="ep-spread"></div>
+                    </div>
+                    <div class="ep-footer">
+                        <div class="ep-page-nav">
+                            <button type="button" id="ep-prev-btn" class="ep-icon-btn" title="上一页"><i class="fas fa-chevron-left"></i></button>
+                            <span id="ep-page-indicator" class="ep-page-indicator">1 / 1</span>
+                            <button type="button" id="ep-next-btn" class="ep-icon-btn" title="下一页"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                        <div class="ep-page-nav">
+                            <button type="button" id="ep-zoom-out-btn" class="ep-icon-btn" title="缩小"><i class="fas fa-minus"></i></button>
+                            <span id="ep-zoom-label" class="ep-badge">100%</span>
+                            <button type="button" id="ep-zoom-in-btn" class="ep-icon-btn" title="放大"><i class="fas fa-plus"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        bindEvents();
+    }
+
+    function bindEvents() {
+        document.getElementById('ep-close-btn').addEventListener('click', close);
+        document.getElementById('ep-back-btn').addEventListener('click', showLibrary);
+        document.getElementById('ep-fullscreen-btn').addEventListener('click', toggleFullscreen);
+        document.getElementById('ep-relink-btn').addEventListener('click', () => {
+            if (!state.activePaper) return;
+            state.relinkTargetKey = state.activePaper.paperKey || normalizePaperKey(state.activePaper.title);
+            const inp = document.getElementById('ep-file-input');
+            inp.value = '';
+            inp.click();
+        });
+        document.getElementById('ep-upload-btn').addEventListener('click', () => {
+            state.relinkTargetKey = null;
+            const inp = document.getElementById('ep-file-input');
+            inp.value = '';
+            inp.click();
+        });
+        document.getElementById('ep-file-input').addEventListener('change', (e) => {
+            const files = Array.from(e.target.files || []);
+            e.target.value = '';
+            if (files.length) importPdfFiles(files);
+        });
+        document.getElementById('ep-search-input').addEventListener('input', (e) => {
+            state.searchQuery = e.target.value.trim();
+            renderLibraryGrid();
+        });
+
+        // Drag and drop PDFs into library
+        const lib = document.getElementById('ep-library-view');
+        let dragDepth = 0;
+        lib.addEventListener('dragenter', (e) => {
+            if (!e.dataTransfer?.types?.includes('Files')) return;
+            e.preventDefault();
+            dragDepth++;
+            lib.classList.add('ep-drop-active');
+        });
+        lib.addEventListener('dragover', (e) => {
+            if (!e.dataTransfer?.types?.includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
+        lib.addEventListener('dragleave', () => {
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) lib.classList.remove('ep-drop-active');
+        });
+        lib.addEventListener('drop', (e) => {
+            dragDepth = 0;
+            lib.classList.remove('ep-drop-active');
+            const files = Array.from(e.dataTransfer?.files || []);
+            if (files.length) {
+                e.preventDefault();
+                importPdfFiles(files);
+            }
+        });
+
+        // Single / double page toggle
+        document.getElementById('ep-view-mode-seg').addEventListener('click', (e) => {
+            const btn = e.target.closest('.ep-seg-btn');
+            if (!btn) return;
+            setViewMode(btn.dataset.mode);
+        });
+
+        // Tool toggle
+        document.getElementById('ep-tool-seg').addEventListener('click', (e) => {
+            const btn = e.target.closest('.ep-seg-btn');
+            if (!btn) return;
+            setTool(btn.dataset.tool);
+        });
+
+        // Color picker
+        document.getElementById('ep-color-row').addEventListener('click', (e) => {
+            const dot = e.target.closest('.ep-color-dot');
+            if (!dot) return;
+            state.color = dot.dataset.color;
+            document.querySelectorAll('#ep-color-row .ep-color-dot').forEach(el => {
+                el.classList.toggle('active', el === dot);
+            });
+            if (state.tool === 'browse' || state.tool === 'eraser') setTool('pen');
+        });
+
+        // Width picker
+        document.getElementById('ep-width-seg').addEventListener('click', (e) => {
+            const btn = e.target.closest('.ep-seg-btn');
+            if (!btn) return;
+            state.widthFactor = Number(btn.dataset.width) || 0.0045;
+            document.querySelectorAll('#ep-width-seg .ep-seg-btn').forEach(el => {
+                el.classList.toggle('active', el === btn);
+            });
+        });
+
+        // Apple Pencil only toggle
+        document.getElementById('ep-pencil-only-btn').addEventListener('click', () => {
+            state.pencilOnly = !state.pencilOnly;
+            document.getElementById('ep-pencil-only-btn').classList.toggle('active', state.pencilOnly);
+            toast(state.pencilOnly ? '已开启仅 Apple Pencil 书写（手指用于滚动）' : '已关闭仅 Pencil 限制（触控/鼠标均可画）');
+        });
+
+        // Undo / Redo / Clear
+        document.getElementById('ep-undo-btn').addEventListener('click', undoCurrentPage);
+        document.getElementById('ep-redo-btn').addEventListener('click', redoCurrentPage);
+        document.getElementById('ep-clear-page-btn').addEventListener('click', clearCurrentPageStrokes);
+        document.getElementById('ep-export-btn').addEventListener('click', exportCurrentSpreadPng);
+
+        // Navigation & zoom
+        document.getElementById('ep-prev-btn').addEventListener('click', () => stepPage(-1));
+        document.getElementById('ep-next-btn').addEventListener('click', () => stepPage(1));
+        document.getElementById('ep-zoom-out-btn').addEventListener('click', () => adjustZoom(-0.15));
+        document.getElementById('ep-zoom-in-btn').addEventListener('click', () => adjustZoom(0.15));
+
+        document.addEventListener('keydown', (e) => {
+            if (!state.open || state.step !== 'viewer') return;
+            if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (e.key === 'ArrowLeft') stepPage(-1);
+            else if (e.key === 'ArrowRight') stepPage(1);
+            else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) redoCurrentPage();
+                else undoCurrentPage();
+            }
+        });
+    }
+
+    // ---------- Library Actions ----------
+    async function loadPapers() {
+        const all = await dbGetAll('papers');
+        state.papers = all.sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
+    }
+
+    function renderSubjectFilters() {
+        const box = document.getElementById('ep-subject-filters');
+        if (!box) return;
+        const subjects = getSubjects();
+        const chips = [{ type: 'all', name: '全部试卷' }, ...subjects];
+        box.innerHTML = chips.map(c => `
+            <button type="button" class="ep-chip${state.subjectFilter === c.type ? ' active' : ''}" data-sub="${esc(c.type)}">${esc(c.name)}</button>
+        `).join('');
+        box.querySelectorAll('.ep-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.subjectFilter = btn.dataset.sub;
+                renderSubjectFilters();
+                renderLibraryGrid();
+            });
+        });
+    }
+
+    function renderLibraryGrid() {
+        const grid = document.getElementById('ep-paper-grid');
+        const badge = document.getElementById('ep-header-badge');
+        if (!grid) return;
+        const q = state.searchQuery.toLowerCase();
+        const list = state.papers.filter(p => {
+            if (state.subjectFilter !== 'all' && p.subjectType !== state.subjectFilter) return false;
+            if (q && !`${p.title} ${subjectName(p.subjectType)}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
+        const cloudMap = readCloudExamPapers();
+        const localKeys = new Set(state.papers.map(p => p.paperKey || normalizePaperKey(p.title)));
+        const cloudOnlyList = Object.values(cloudMap).filter(rec => {
+            if (!rec || !rec.paperKey || localKeys.has(rec.paperKey)) return false;
+            if (state.subjectFilter !== 'all' && rec.subjectType !== state.subjectFilter) return false;
+            if (q && !`${rec.title} ${subjectName(rec.subjectType)}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        if (badge && state.step === 'library') {
+            const totalBytes = list.reduce((s, p) => s + (Number(p.size) || 0), 0);
+            badge.textContent = list.length
+                ? `${list.length} 份本地 PDF (${formatFileSize(totalBytes)}) · 笔迹云同步`
+                : (cloudOnlyList.length ? `${cloudOnlyList.length} 份云端笔迹待关联` : 'PDF 仅存本地 · 笔迹云同步');
+        }
+        if (!list.length && !cloudOnlyList.length) {
+            grid.innerHTML = '';
+            const empty = document.createElement('div');
+            empty.className = 'ep-empty';
+            empty.style.gridColumn = '1 / -1';
+            empty.innerHTML = `
+                <i class="fas fa-file-pdf" style="font-size:32px;color:#ef4444;opacity:0.75;"></i>
+                <div style="font-size:15px;font-weight:700;color:var(--foreground,#11181c);">还没有上传 PDF 试卷</div>
+                <div style="font-size:12.5px;">从 iCloud / 本机选择 PDF 试卷（PDF 只存本地，手写笔迹自动同步到云端），支持 iPad Apple Pencil 与单/双页切换</div>
+            `;
+            grid.appendChild(empty);
+            return;
+        }
+        const localHtml = list.map(p => {
+            const pKey = p.paperKey || normalizePaperKey(p.title);
+            const cloudRec = cloudMap[pKey];
+            const cloudHint = cloudRec?.strokeCount ? ` · ☁️ ${cloudRec.strokeCount} 笔` : '';
+            return `
+            <div class="ep-card" data-paper-id="${esc(p.id)}">
+                <div class="ep-card-top">
+                    <span class="ep-pdf-icon"><i class="fas fa-file-pdf"></i></span>
+                    <button type="button" class="ep-icon-btn danger" data-del-id="${esc(p.id)}" title="删除试卷" style="height:28px !important;min-height:28px !important;min-width:28px !important;padding:0 !important;">
+                        <i class="fas fa-trash-alt" style="font-size:12px;"></i>
+                    </button>
+                </div>
+                <div class="ep-card-title">${esc(p.title)}</div>
+                <div class="ep-card-meta">
+                    <span class="ep-badge">${esc(subjectName(p.subjectType))}</span>
+                    <span>${p.pageCount ? `${p.pageCount} 页 · ` : ''}${formatFileSize(p.size)}${cloudHint}</span>
+                </div>
+            </div>`;
+        }).join('');
+        const cloudHtml = cloudOnlyList.map(rec => `
+            <div class="ep-card ep-cloud-card" data-cloud-key="${esc(rec.paperKey)}">
+                <div class="ep-card-top">
+                    <span class="ep-pdf-icon" style="background:rgba(0,111,238,0.12);color:#006fee;"><i class="fas fa-cloud-download-alt"></i></span>
+                    <span class="ep-badge">☁️ ${rec.strokeCount || 0} 笔迹</span>
+                </div>
+                <div class="ep-card-title">${esc(rec.title)}</div>
+                <div class="ep-card-meta">
+                    <span class="ep-badge">${esc(subjectName(rec.subjectType))}</span>
+                    <span>点击关联 iCloud 本地 PDF</span>
+                </div>
+            </div>
+        `).join('');
+        grid.innerHTML = localHtml + cloudHtml;
+        grid.querySelectorAll('.ep-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                if (card.dataset.cloudKey) {
+                    state.relinkTargetKey = card.dataset.cloudKey;
+                    const inp = document.getElementById('ep-file-input');
+                    inp.value = '';
+                    inp.click();
+                    toast(`请从 iCloud / 本机选择「${card.querySelector('.ep-card-title')?.textContent || ''}」的 PDF`);
+                    return;
+                }
+                const delBtn = e.target.closest('[data-del-id]');
+                if (delBtn) {
+                    e.stopPropagation();
+                    deletePaper(delBtn.dataset.delId);
+                    return;
+                }
+                openPaper(card.dataset.paperId);
+            });
+        });
+    }
+
+    async function importPdfFiles(files) {
+        const pdfs = files.filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
+        if (!pdfs.length) {
+            toast('请选择 PDF 格式的试卷文件');
+            return;
+        }
+        const subjectType = state.subjectFilter !== 'all' ? state.subjectFilter : (getSubjects()[0]?.type || 'cat-4');
+        const relinkKey = state.relinkTargetKey;
+        state.relinkTargetKey = null;
+        let lastId = null;
+        let updatedExisting = false;
+        for (const file of pdfs) {
+            try {
+                const blob = new Blob([file], { type: 'application/pdf' });
+                const now = new Date().toISOString();
+                const fileTitle = (file.name || '未命名试卷').replace(/\.pdf$/i, '');
+                const paperKey = relinkKey || normalizePaperKey(fileTitle);
+                const existing = state.papers.find(p => (p.paperKey || normalizePaperKey(p.title)) === paperKey);
+                let pageCount = 0;
+                const probeUrl = URL.createObjectURL(blob);
+                try {
+                    const pdfjs = await ensurePdfJs();
+                    const doc = await pdfjs.getDocument({ url: probeUrl }).promise;
+                    pageCount = doc.numPages || 0;
+                    doc.destroy();
+                } catch (_) {} finally {
+                    URL.revokeObjectURL(probeUrl);
+                }
+                if (existing) {
+                    await dbPut('papers', {
+                        ...existing,
+                        paperKey,
+                        size: file.size || blob.size,
+                        pageCount: pageCount || existing.pageCount || 0,
+                        blob,
+                        data: undefined,
+                        updatedAt: now
+                    });
+                    lastId = existing.id;
+                    updatedExisting = true;
+                } else {
+                    const id = `paper-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+                    const cloudRec = readCloudExamPapers()[paperKey];
+                    await dbPut('papers', {
+                        id,
+                        paperKey,
+                        title: cloudRec?.title || fileTitle,
+                        subjectType: cloudRec?.subjectType || subjectType,
+                        size: file.size || blob.size,
+                        pageCount,
+                        lastPage: cloudRec?.lastPage || 1,
+                        viewMode: cloudRec?.viewMode || 'single',
+                        blob,
+                        createdAt: now,
+                        updatedAt: now
+                    });
+                    lastId = id;
+                }
+            } catch (err) {
+                console.warn('导入 PDF 失败:', err);
+            }
+        }
+        await loadPapers();
+        renderLibraryGrid();
+        if (pdfs.length === 1 && lastId) {
+            toast(updatedExisting ? '✅ 已更新 PDF 源文件，原有笔迹已保留' : '✅ 试卷已导入，正在打开…');
+            openPaper(lastId);
+        } else if (lastId) {
+            toast(`✅ 已导入 ${pdfs.length} 份 PDF 试卷`);
+        }
+    }
+
+    async function deletePaper(paperId) {
+        if (!confirm('确定删除这份试卷及所有手写批注吗？')) return;
+        await dbDeletePaperAndStrokes(paperId);
+        await loadPapers();
+        renderLibraryGrid();
+        toast('已删除试卷');
+    }
+
+    // ---------- Viewer & Rendering ----------
+    function revokeActiveBlobUrl() {
+        if (state.activeBlobUrl) {
+            try { URL.revokeObjectURL(state.activeBlobUrl); } catch (_) {}
+            state.activeBlobUrl = null;
+        }
+    }
+
+    function showLibrary() {
+        state.step = 'library';
+        if (state.pdfDoc) {
+            try { state.pdfDoc.destroy(); } catch (_) {}
+            state.pdfDoc = null;
+        }
+        revokeActiveBlobUrl();
+        state.activePaper = null;
+        state.strokesByPage.clear();
+        state.redoByPage.clear();
+        document.getElementById('ep-library-view').hidden = false;
+        document.getElementById('ep-viewer-view').hidden = true;
+        document.getElementById('ep-back-btn').hidden = true;
+        document.getElementById('ep-view-mode-seg').hidden = true;
+        document.getElementById('ep-relink-btn').hidden = true;
+        document.getElementById('ep-export-btn').hidden = true;
+        document.getElementById('ep-header-title').textContent = '试卷库 · PDF 批改';
+        renderSubjectFilters();
+        renderLibraryGrid();
+    }
+
+    async function openPaper(paperId) {
+        const paper = await dbGet('papers', paperId);
+        if (!paper || (!paper.blob && !paper.data)) {
+            toast('找不到该试卷数据');
+            return;
+        }
+        revokeActiveBlobUrl();
+        state.step = 'viewer';
+        state.activePaper = paper;
+        const paperKey = paper.paperKey || normalizePaperKey(paper.title);
+        paper.paperKey = paperKey;
+        const cloudRec = readCloudExamPapers()[paperKey] || null;
+        state.currentPage = Math.max(1, Number(paper.lastPage || cloudRec?.lastPage) || 1);
+        state.viewMode = (paper.viewMode || cloudRec?.viewMode) === 'double' ? 'double' : 'single';
+        state.zoom = 1.0;
+        state.strokesByPage.clear();
+        state.redoByPage.clear();
+
+        document.getElementById('ep-library-view').hidden = true;
+        document.getElementById('ep-viewer-view').hidden = false;
+        document.getElementById('ep-back-btn').hidden = false;
+        document.getElementById('ep-view-mode-seg').hidden = false;
+        document.getElementById('ep-relink-btn').hidden = false;
+        document.getElementById('ep-export-btn').hidden = false;
+        document.getElementById('ep-header-title').textContent = paper.title || 'PDF 试卷';
+        document.getElementById('ep-header-badge').textContent = subjectName(paper.subjectType);
+        syncViewModeUI();
+        setTool(state.tool);
+
+        const spread = document.getElementById('ep-spread');
+        spread.innerHTML = '<div class="ep-loading">正在加载 PDF 试卷…</div>';
+
+        try {
+            const [pdfjs, strokeRows] = await Promise.all([
+                ensurePdfJs(),
+                dbGetPaperStrokes(paper.id)
+            ]);
+            let localLatestAt = 0;
+            strokeRows.forEach(row => {
+                if (Array.isArray(row.strokes) && row.strokes.length) {
+                    state.strokesByPage.set(row.pageNum, row.strokes);
+                    const ts = new Date(row.updatedAt || 0).getTime();
+                    if (ts > localLatestAt) localLatestAt = ts;
+                }
+            });
+            // Merge cloud strokes if cloud record is newer or local has no strokes yet
+            if (cloudRec?.pages) {
+                const cloudTs = new Date(cloudRec.updatedAt || 0).getTime();
+                const cloudPages = expandCloudStrokes(cloudRec.pages);
+                if (!state.strokesByPage.size || cloudTs > localLatestAt) {
+                    cloudPages.forEach((strokes, pageNum) => {
+                        state.strokesByPage.set(pageNum, strokes);
+                    });
+                    if (cloudPages.size) toast('☁️ 已从云端恢复手写笔迹');
+                }
+            }
+            let doc;
+            if (paper.blob) {
+                state.activeBlobUrl = URL.createObjectURL(paper.blob);
+                doc = await pdfjs.getDocument({ url: state.activeBlobUrl }).promise;
+            } else {
+                doc = await pdfjs.getDocument({ data: paper.data.slice(0) }).promise;
+            }
+            state.pdfDoc = doc;
+            if (!paper.pageCount || paper.pageCount !== doc.numPages) {
+                paper.pageCount = doc.numPages;
+                dbPut('papers', paper).catch(() => {});
+            }
+            if (state.currentPage > doc.numPages) state.currentPage = 1;
+            await renderCurrentSpread();
+        } catch (err) {
+            console.error('打开 PDF 失败:', err);
+            spread.innerHTML = `<div class="ep-loading">加载失败：${esc(err?.message || err)}</div>`;
+        }
+    }
+
+    function syncViewModeUI() {
+        document.querySelectorAll('#ep-view-mode-seg .ep-seg-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.mode === state.viewMode);
+        });
+    }
+
+    function setViewMode(mode) {
+        const next = mode === 'double' ? 'double' : 'single';
+        if (state.viewMode === next) return;
+        state.viewMode = next;
+        if (next === 'double' && state.currentPage % 2 === 0 && state.currentPage > 1) {
+            state.currentPage -= 1;
+        }
+        syncViewModeUI();
+        persistActivePaperMeta();
+        renderCurrentSpread();
+    }
+
+    function setTool(tool) {
+        state.tool = ['browse', 'pen', 'highlighter', 'eraser'].includes(tool) ? tool : 'browse';
+        document.querySelectorAll('#ep-tool-seg .ep-seg-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tool === state.tool);
+        });
+        const viewer = document.getElementById('ep-viewer-view');
+        if (viewer) {
+            viewer.classList.toggle('drawing-active', state.tool === 'pen' || state.tool === 'highlighter');
+            viewer.classList.toggle('eraser-active', state.tool === 'eraser');
+        }
+    }
+
+    function getVisiblePages() {
+        if (!state.pdfDoc) return [];
+        const total = state.pdfDoc.numPages;
+        if (state.viewMode === 'double') {
+            const p1 = Math.max(1, Math.min(total, state.currentPage));
+            return p1 + 1 <= total ? [p1, p1 + 1] : [p1];
+        }
+        return [Math.max(1, Math.min(total, state.currentPage))];
+    }
+
+    function stepPage(delta) {
+        if (!state.pdfDoc) return;
+        const total = state.pdfDoc.numPages;
+        const step = state.viewMode === 'double' ? 2 : 1;
+        let next = state.currentPage + delta * step;
+        if (state.viewMode === 'double') {
+            if (next < 1) next = 1;
+            if (next > total) next = total % 2 === 0 ? Math.max(1, total - 1) : total;
+        } else {
+            next = Math.max(1, Math.min(total, next));
+        }
+        if (next === state.currentPage) return;
+        state.currentPage = next;
+        persistActivePaperMeta();
+        renderCurrentSpread();
+    }
+
+    function adjustZoom(delta) {
+        const next = Math.round(Math.min(2.2, Math.max(0.6, state.zoom + delta)) * 100) / 100;
+        if (next === state.zoom) return;
+        state.zoom = next;
+        renderCurrentSpread();
+    }
+
+    function persistActivePaperMeta() {
+        if (!state.activePaper) return;
+        state.activePaper.lastPage = state.currentPage;
+        state.activePaper.viewMode = state.viewMode;
+        state.activePaper.updatedAt = new Date().toISOString();
+        dbPut('papers', state.activePaper).catch(() => {});
+    }
+
+    async function renderCurrentSpread() {
+        if (!state.pdfDoc) return;
+        const token = ++state.renderToken;
+        const pages = getVisiblePages();
+        const total = state.pdfDoc.numPages;
+        const indicator = document.getElementById('ep-page-indicator');
+        if (indicator) {
+            indicator.textContent = pages.length === 2 ? `${pages[0]}-${pages[1]} / ${total}` : `${pages[0]} / ${total}`;
+        }
+        const zoomLabel = document.getElementById('ep-zoom-label');
+        if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+        document.getElementById('ep-prev-btn').disabled = pages[0] <= 1;
+        document.getElementById('ep-next-btn').disabled = pages[pages.length - 1] >= total;
+
+        const stage = document.getElementById('ep-stage');
+        const spread = document.getElementById('ep-spread');
+        const availW = Math.max(300, (stage.clientWidth || 900) - 44);
+        const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
+        const dpr = Math.min(2.2, window.devicePixelRatio || 1);
+
+        spread.innerHTML = '';
+        for (const pageNum of pages) {
+            if (token !== state.renderToken) return;
+            const page = await state.pdfDoc.getPage(pageNum);
+            if (token !== state.renderToken) return;
+            const baseVp = page.getViewport({ scale: 1 });
+            const scale = (targetPageW / baseVp.width) * state.zoom;
+            const cssW = Math.round(baseVp.width * scale);
+            const cssH = Math.round(baseVp.height * scale);
+            const renderVp = page.getViewport({ scale: scale * dpr });
+
+            const wrap = document.createElement('div');
+            wrap.className = 'ep-page-wrap';
+            wrap.dataset.pageNum = String(pageNum);
+            wrap.style.width = `${cssW}px`;
+            wrap.style.height = `${cssH}px`;
+
+            const pdfCanvas = document.createElement('canvas');
+            pdfCanvas.className = 'ep-pdf-canvas';
+            pdfCanvas.width = Math.round(renderVp.width);
+            pdfCanvas.height = Math.round(renderVp.height);
+            pdfCanvas.style.width = `${cssW}px`;
+            pdfCanvas.style.height = `${cssH}px`;
+
+            const inkCanvas = document.createElement('canvas');
+            inkCanvas.className = 'ep-ink-canvas';
+            inkCanvas.width = Math.round(cssW * dpr);
+            inkCanvas.height = Math.round(cssH * dpr);
+            inkCanvas.dataset.pageNum = String(pageNum);
+
+            const numPill = document.createElement('span');
+            numPill.className = 'ep-page-num-pill';
+            numPill.textContent = `${pageNum}`;
+
+            wrap.appendChild(pdfCanvas);
+            wrap.appendChild(inkCanvas);
+            wrap.appendChild(numPill);
+            spread.appendChild(wrap);
+
+            await page.render({ canvasContext: pdfCanvas.getContext('2d'), viewport: renderVp }).promise;
+            if (token !== state.renderToken) return;
+
+            attachInkCanvasEvents(inkCanvas, pageNum);
+            redrawInkCanvas(inkCanvas, pageNum);
+        }
+    }
+
+    // ---------- Ink Engine (Normalized 0..1 Coordinates + Apple Pencil Smoothing) ----------
+    function getPageStrokes(pageNum) {
+        if (!state.strokesByPage.has(pageNum)) state.strokesByPage.set(pageNum, []);
+        return state.strokesByPage.get(pageNum);
+    }
+
+    function savePageStrokes(pageNum) {
+        if (!state.activePaper) return;
+        const strokes = getPageStrokes(pageNum);
+        dbPut('strokes', {
+            id: `${state.activePaper.id}:${pageNum}`,
+            paperId: state.activePaper.id,
+            pageNum,
+            strokes,
+            updatedAt: new Date().toISOString()
+        }).catch(() => {});
+        scheduleCloudStrokeSync(state.activePaper);
+    }
+
+    function drawSingleStroke(ctx, stroke, w, h) {
+        const pts = stroke?.points || [];
+        if (!pts.length) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = stroke.color || '#ef4444';
+        ctx.globalAlpha = stroke.tool === 'highlighter' ? 0.34 : 1;
+        const baseWidth = Math.max(1.5, (stroke.widthFactor || 0.0045) * w * (stroke.tool === 'highlighter' ? 3.4 : 1));
+        ctx.lineWidth = baseWidth;
+
+        ctx.beginPath();
+        if (pts.length === 1) {
+            ctx.arc(pts[0].x * w, pts[0].y * h, baseWidth / 2, 0, Math.PI * 2);
+            ctx.fillStyle = stroke.color || '#ef4444';
+            ctx.fill();
+            ctx.restore();
+            return;
+        }
+        ctx.moveTo(pts[0].x * w, pts[0].y * h);
+        for (let i = 1; i < pts.length - 1; i++) {
+            const midX = ((pts[i].x + pts[i + 1].x) / 2) * w;
+            const midY = ((pts[i].y + pts[i + 1].y) / 2) * h;
+            ctx.quadraticCurveTo(pts[i].x * w, pts[i].y * h, midX, midY);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x * w, last.y * h);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function redrawInkCanvas(canvas, pageNum) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const strokes = getPageStrokes(pageNum);
+        for (const s of strokes) {
+            drawSingleStroke(ctx, s, canvas.width, canvas.height);
+        }
+    }
+
+    function hitTestStroke(stroke, nx, ny, radiusNorm) {
+        const pts = stroke?.points || [];
+        const r2 = radiusNorm * radiusNorm;
+        for (const p of pts) {
+            const dx = p.x - nx;
+            const dy = p.y - ny;
+            if (dx * dx + dy * dy <= r2) return true;
+        }
+        return false;
+    }
+
+    function attachInkCanvasEvents(canvas, pageNum) {
+        let activePointerId = null;
+        let currentStroke = null;
+        let erasing = false;
+
+        const getNormPoint = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1))),
+                y: Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1))),
+                p: e.pressure || 0.5
+            };
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+            // In browse mode, still allow direct Apple Pencil writing!
+            const isPen = e.pointerType === 'pen';
+            if (state.pencilOnly && !isPen) return;
+            const effectiveTool = (state.tool === 'browse' && isPen) ? 'pen' : state.tool;
+            if (effectiveTool === 'browse') return;
+            if (e.button && e.button !== 0) return;
+
+            e.preventDefault();
+            activePointerId = e.pointerId;
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            const pt = getNormPoint(e);
+
+            if (effectiveTool === 'eraser') {
+                erasing = true;
+                eraseAt(canvas, pageNum, pt.x, pt.y);
+                return;
+            }
+            currentStroke = {
+                tool: effectiveTool,
+                color: state.color,
+                widthFactor: state.widthFactor,
+                points: [pt]
+            };
+            const strokes = getPageStrokes(pageNum);
+            strokes.push(currentStroke);
+            state.redoByPage.set(pageNum, []);
+            redrawInkCanvas(canvas, pageNum);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== activePointerId) return;
+            e.preventDefault();
+            const pt = getNormPoint(e);
+            if (erasing) {
+                eraseAt(canvas, pageNum, pt.x, pt.y);
+                return;
+            }
+            if (!currentStroke) return;
+            const last = currentStroke.points[currentStroke.points.length - 1];
+            const dist = Math.hypot(pt.x - last.x, pt.y - last.y);
+            if (dist < 0.0018) return;
+            currentStroke.points.push(pt);
+            redrawInkCanvas(canvas, pageNum);
+        });
+
+        const finishPointer = (e) => {
+            if (e.pointerId !== activePointerId) return;
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+            activePointerId = null;
+            if (currentStroke || erasing) {
+                savePageStrokes(pageNum);
+            }
+            currentStroke = null;
+            erasing = false;
+        };
+        canvas.addEventListener('pointerup', finishPointer);
+        canvas.addEventListener('pointercancel', finishPointer);
+    }
+
+    function eraseAt(canvas, pageNum, nx, ny) {
+        const strokes = getPageStrokes(pageNum);
+        const before = strokes.length;
+        const remaining = strokes.filter(s => !hitTestStroke(s, nx, ny, 0.025));
+        if (remaining.length !== before) {
+            state.strokesByPage.set(pageNum, remaining);
+            redrawInkCanvas(canvas, pageNum);
+        }
+    }
+
+    function undoCurrentPage() {
+        const pages = getVisiblePages();
+        for (let i = pages.length - 1; i >= 0; i--) {
+            const p = pages[i];
+            const strokes = getPageStrokes(p);
+            if (strokes.length) {
+                const popped = strokes.pop();
+                const redo = state.redoByPage.get(p) || [];
+                redo.push(popped);
+                state.redoByPage.set(p, redo);
+                const canvas = document.querySelector(`.ep-ink-canvas[data-page-num="${p}"]`);
+                if (canvas) redrawInkCanvas(canvas, p);
+                savePageStrokes(p);
+                return;
+            }
+        }
+    }
+
+    function redoCurrentPage() {
+        const pages = getVisiblePages();
+        for (let i = pages.length - 1; i >= 0; i--) {
+            const p = pages[i];
+            const redo = state.redoByPage.get(p) || [];
+            if (redo.length) {
+                const restored = redo.pop();
+                getPageStrokes(p).push(restored);
+                const canvas = document.querySelector(`.ep-ink-canvas[data-page-num="${p}"]`);
+                if (canvas) redrawInkCanvas(canvas, p);
+                savePageStrokes(p);
+                return;
+            }
+        }
+    }
+
+    function clearCurrentPageStrokes() {
+        const pages = getVisiblePages();
+        if (!pages.length) return;
+        if (!confirm(`确定清空当前显示页面（第 ${pages.join('、')} 页）的所有笔迹吗？`)) return;
+        pages.forEach(p => {
+            state.strokesByPage.set(p, []);
+            state.redoByPage.set(p, []);
+            const canvas = document.querySelector(`.ep-ink-canvas[data-page-num="${p}"]`);
+            if (canvas) redrawInkCanvas(canvas, p);
+            savePageStrokes(p);
+        });
+        toast('已清空当前页笔迹');
+    }
+
+    function exportCurrentSpreadPng() {
+        const wraps = Array.from(document.querySelectorAll('#ep-spread .ep-page-wrap'));
+        if (!wraps.length) return;
+        const firstWrap = wraps[0];
+        const pdfCanvas = firstWrap.querySelector('.ep-pdf-canvas');
+        const inkCanvas = firstWrap.querySelector('.ep-ink-canvas');
+        if (!pdfCanvas || !inkCanvas) return;
+        const merged = document.createElement('canvas');
+        merged.width = pdfCanvas.width;
+        merged.height = pdfCanvas.height;
+        const ctx = merged.getContext('2d');
+        ctx.drawImage(pdfCanvas, 0, 0);
+        ctx.drawImage(inkCanvas, 0, 0, merged.width, merged.height);
+        const link = document.createElement('a');
+        link.download = `${state.activePaper?.title || '试卷'}-p${firstWrap.dataset.pageNum || 1}.png`;
+        link.href = merged.toDataURL('image/png');
+        link.click();
+        toast('已导出当前页批注图片');
+    }
+
+    function syncFullscreenUI() {
+        const modal = document.getElementById('exam-paper-modal');
+        const btn = document.getElementById('ep-fullscreen-btn');
+        if (modal) modal.classList.toggle('ep-fullscreen', !!state.fullscreen);
+        if (btn) {
+            btn.innerHTML = `<i class="fas ${state.fullscreen ? 'fa-compress' : 'fa-expand'}"></i>`;
+            btn.title = state.fullscreen ? '切换为窗口模式' : '切换为全屏模式';
+        }
+    }
+
+    function toggleFullscreen() {
+        state.fullscreen = !state.fullscreen;
+        syncFullscreenUI();
+        if (state.step === 'viewer' && state.pdfDoc) {
+            renderCurrentSpread();
+        }
+    }
+
+    // ---------- Public API ----------
+    async function open() {
+        ensureStylesAndDom();
+        state.open = true;
+        document.body.classList.add('modal-scroll-lock');
+        syncFullscreenUI();
+        document.getElementById('exam-paper-modal').classList.add('open');
+        await loadPapers();
+        showLibrary();
+    }
+
+    function close() {
+        state.open = false;
+        revokeActiveBlobUrl();
+        document.getElementById('exam-paper-modal')?.classList.remove('open');
+        document.body.classList.remove('modal-scroll-lock');
+    }
+
+    window.StudyExamPapers = { open, close };
+})();

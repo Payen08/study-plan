@@ -9764,6 +9764,9 @@
         <button class="quick-menu-item" onclick="openQuickAction('notebook')">
             <i class="fas fa-book"></i> 多维笔记本
         </button>
+        <button class="quick-menu-item" onclick="closeQuickMenu(); window.StudyExamPapers?.open()">
+            <i class="fas fa-file-pdf" style="color:#ef4444"></i> 试卷库 · PDF
+        </button>
         <button class="quick-menu-item" onclick="closeQuickMenu(); window.open('file:///Users/mac/Library/Mobile%20Documents/com~apple~CloudDocs/%E5%AD%A6%E4%B9%A0%E8%B5%84%E6%96%99/%E7%9F%A5%E8%AF%86%E5%BA%93.html', '_blank')">
             <i class="fas fa-book-open" style="color:#6366f1"></i> 本地知识库
         </button>
@@ -19812,7 +19815,24 @@ ${(ctx.relevantNotes || []).length
             if (!document.hidden && isCloud) refreshCloudIfSafe();
         }, 15000);
     </script>
+    <script>
+        window.StudyExamCloudBridge = {
+            read: () => (fullState.settings?.examPaperCloud && typeof fullState.settings.examPaperCloud === 'object')
+                ? fullState.settings.examPaperCloud : {},
+            write: (paperKey, record) => {
+                if (!paperKey) return;
+                if (!fullState.settings) fullState.settings = {};
+                if (!fullState.settings.examPaperCloud || typeof fullState.settings.examPaperCloud !== 'object') {
+                    fullState.settings.examPaperCloud = {};
+                }
+                if (record === null) delete fullState.settings.examPaperCloud[paperKey];
+                else fullState.settings.examPaperCloud[paperKey] = record;
+                save();
+            }
+        };
+    </script>
     <script src="./study-knowledge.js?v=20260908"></script>
+    <script src="./study-exam-papers.js?v=20261210"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
