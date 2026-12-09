@@ -9122,12 +9122,16 @@
         }
 
         #type-selector-container .type-option {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
             height: 32px !important;
             min-height: 32px !important;
             padding: 0 13px !important;
             border-radius: 999px !important;
             font-size: 12.5px !important;
             font-weight: 600 !important;
+            line-height: 1 !important;
             border: 1px solid transparent !important;
             transition: transform 0.12s ease, filter 0.14s ease, box-shadow 0.14s ease;
         }
@@ -13957,13 +13961,17 @@
             if (notebookEditMode && typeof toggleNotebookEditMode === 'function') {
                 toggleNotebookEditMode(false);
             }
-            const mark = notebookEditor?.querySelector?.(`mark.nb-hl[data-ann-id="${annId}"]`);
-            if (mark && typeof mark.scrollIntoView === 'function') {
-                mark.scrollIntoView({ behavior: 'instant', block: 'center' });
-                mark.classList.remove('nb-tts-flash');
-                void mark.offsetWidth;
-                mark.classList.add('nb-tts-flash');
-                setTimeout(() => mark.classList.remove('nb-tts-flash'), 1500);
+            const marks = Array.from(notebookEditor?.querySelectorAll?.(`mark.nb-hl[data-ann-id="${annId}"]`) || []);
+            if (marks.length) {
+                if (typeof marks[0].scrollIntoView === 'function') {
+                    marks[0].scrollIntoView({ behavior: 'instant', block: 'center' });
+                }
+                marks.forEach(mark => {
+                    mark.classList.remove('nb-tts-flash');
+                    void mark.offsetWidth;
+                    mark.classList.add('nb-tts-flash');
+                    setTimeout(() => mark.classList.remove('nb-tts-flash'), 1500);
+                });
             }
             if (isNotebookMobile()) window.toggleNotebookOutline(false);
         };
@@ -14004,6 +14012,26 @@
             if (typeof root.normalize === 'function') root.normalize();
         }
 
+        function findClosestMatchIndex(fullText, needle, offsetDelta, preferredStart) {
+            if (!needle) return -1;
+            let bestStart = -1;
+            let bestDist = Infinity;
+            let from = 0;
+            while (from <= fullText.length) {
+                const idx = fullText.indexOf(needle, from);
+                if (idx === -1) break;
+                const candidate = idx + offsetDelta;
+                if (!Number.isInteger(preferredStart) || preferredStart < 0) return candidate;
+                const dist = Math.abs(candidate - preferredStart);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestStart = candidate;
+                }
+                from = idx + 1;
+            }
+            return bestStart;
+        }
+
         function findAnnotationRangeInRoot(root, ann) {
             if (!root || !ann?.quote || typeof document.createTreeWalker !== 'function') return null;
             const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
@@ -14017,15 +14045,35 @@
                 segments.push({ node, start, end: fullText.length });
             }
             if (!fullText) return null;
+            const quote = ann.quote;
+            const prefix = ann.prefix || '';
+            const suffix = ann.suffix || '';
+            const preferredStart = Number.isInteger(ann.startOffset) && ann.startOffset >= 0 ? ann.startOffset : -1;
             let matchStart = -1;
-            const needle = `${ann.prefix || ''}${ann.quote}${ann.suffix || ''}`;
-            if (ann.prefix || ann.suffix) {
-                const idx = fullText.indexOf(needle);
-                if (idx !== -1) matchStart = idx + (ann.prefix || '').length;
+            if (preferredStart !== -1 && fullText.slice(preferredStart, preferredStart + quote.length) === quote) {
+                const prefixOk = !prefix || fullText.slice(Math.max(0, preferredStart - prefix.length), preferredStart) === prefix;
+                const suffixOk = !suffix || fullText.slice(preferredStart + quote.length, preferredStart + quote.length + suffix.length) === suffix;
+                if (prefixOk && suffixOk) {
+                    matchStart = preferredStart;
+                }
             }
-            if (matchStart === -1) matchStart = fullText.indexOf(ann.quote);
+            if (matchStart === -1 && (prefix || suffix)) {
+                matchStart = findClosestMatchIndex(fullText, `${prefix}${quote}${suffix}`, prefix.length, preferredStart);
+            }
+            if (matchStart === -1 && prefix) {
+                matchStart = findClosestMatchIndex(fullText, `${prefix}${quote}`, prefix.length, preferredStart);
+            }
+            if (matchStart === -1 && suffix) {
+                matchStart = findClosestMatchIndex(fullText, `${quote}${suffix}`, 0, preferredStart);
+            }
+            if (matchStart === -1 && preferredStart !== -1 && fullText.slice(preferredStart, preferredStart + quote.length) === quote) {
+                matchStart = preferredStart;
+            }
+            if (matchStart === -1) {
+                matchStart = findClosestMatchIndex(fullText, quote, 0, preferredStart);
+            }
             if (matchStart === -1) return null;
-            const matchEnd = matchStart + ann.quote.length;
+            const matchEnd = matchStart + quote.length;
             return { segments, matchStart, matchEnd };
         }
 
@@ -14092,14 +14140,28 @@
             if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
             const range = sel.getRangeAt(0);
             if (!notebookEditor.contains(range.commonAncestorContainer)) return null;
-            const quote = sel.toString().trim();
+            const rawQuote = range.toString();
+            const quote = rawQuote.trim();
             if (!quote || quote.length < 1) return null;
             const full = notebookEditor.textContent || '';
-            const idx = full.indexOf(quote);
-            const prefix = idx > 0 ? full.slice(Math.max(0, idx - 20), idx) : '';
-            const suffix = idx !== -1 ? full.slice(idx + quote.length, idx + quote.length + 20) : '';
+            let startOffset = -1;
+            try {
+                const preRange = document.createRange();
+                preRange.selectNodeContents(notebookEditor);
+                preRange.setEnd(range.startContainer, range.startOffset);
+                const leadingWs = rawQuote.length - rawQuote.trimStart().length;
+                startOffset = preRange.toString().length + leadingWs;
+                if (full.slice(startOffset, startOffset + quote.length) !== quote) {
+                    startOffset = -1;
+                }
+            } catch (_) {
+                startOffset = -1;
+            }
+            if (startOffset === -1) startOffset = full.indexOf(quote);
+            const prefix = startOffset > 0 ? full.slice(Math.max(0, startOffset - 24), startOffset) : '';
+            const suffix = startOffset !== -1 ? full.slice(startOffset + quote.length, startOffset + quote.length + 24) : '';
             const rect = range.getBoundingClientRect();
-            return { quote, prefix, suffix, rect };
+            return { quote, prefix, suffix, startOffset, rect };
         }
 
         function updateNotebookSelectionToolbar() {
@@ -14107,6 +14169,7 @@
             if (!toolbar) return;
             const captured = captureNotebookSelection();
             if (!captured) {
+                notebookPendingSelection = null;
                 toolbar.classList.remove('open');
                 return;
             }
@@ -14117,16 +14180,28 @@
 
         function createOrUpdateSelectionAnnotation(color, openPopover = false) {
             const entry = getCurrentNotebookEntry();
-            const sel = notebookPendingSelection || captureNotebookSelection();
+            const sel = captureNotebookSelection() || notebookPendingSelection;
             if (!entry || !sel?.quote) {
                 showToast('请先保存笔记后再划线高亮');
                 return null;
             }
             if (!Array.isArray(entry.annotations)) entry.annotations = [];
             const now = new Date().toISOString();
-            let ann = entry.annotations.find(a => a.quote === sel.quote && a.prefix === sel.prefix);
+            let ann = entry.annotations.find(a =>
+                a.quote === sel.quote &&
+                (
+                    (Number.isInteger(a.startOffset) && Number.isInteger(sel.startOffset) && sel.startOffset >= 0)
+                        ? a.startOffset === sel.startOffset
+                        : (a.prefix === sel.prefix && (a.suffix || '') === (sel.suffix || ''))
+                )
+            );
             if (ann) {
                 ann.color = color || ann.color || 'yellow';
+                if (Number.isInteger(sel.startOffset) && sel.startOffset >= 0) {
+                    ann.startOffset = sel.startOffset;
+                    ann.prefix = sel.prefix || '';
+                    ann.suffix = sel.suffix || '';
+                }
                 ann.updatedAt = now;
             } else {
                 ann = {
@@ -14134,6 +14209,7 @@
                     quote: sel.quote,
                     prefix: sel.prefix || '',
                     suffix: sel.suffix || '',
+                    ...(Number.isInteger(sel.startOffset) && sel.startOffset >= 0 ? { startOffset: sel.startOffset } : {}),
                     color: color || 'yellow',
                     note: '',
                     createdAt: now,
@@ -14143,6 +14219,7 @@
             }
             entry.updatedAt = now;
             save();
+            notebookPendingSelection = null;
             window.getSelection?.()?.removeAllRanges?.();
             document.getElementById('nb-selection-toolbar')?.classList.remove('open');
             applyNotebookAnnotations();
@@ -15238,7 +15315,7 @@
         }
 
         window.speakNotebookFromSelection = () => {
-            const sel = notebookPendingSelection || captureNotebookSelection();
+            const sel = captureNotebookSelection() || notebookPendingSelection;
             if (!sel?.quote) return;
             hideNotebookSelectionPopovers();
             window.getSelection?.()?.removeAllRanges?.();
@@ -15278,6 +15355,8 @@
             notebookEditor?.addEventListener?.('touchend', () => setTimeout(updateNotebookSelectionToolbar, 220));
             notebookEditor?.addEventListener?.('click', (e) => {
                 if (notebookEditMode) return;
+                const sel = window.getSelection?.();
+                if (sel && !sel.isCollapsed && sel.toString().trim()) return;
                 const mark = e.target?.closest?.('mark.nb-hl');
                 if (mark?.dataset?.annId) {
                     e.stopPropagation();
