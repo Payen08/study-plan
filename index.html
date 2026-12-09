@@ -307,7 +307,7 @@
         .task-item,
         body.dark-mode .task-item:not(.done) {
             min-height: 44px;
-            border: 1px solid var(--border) !important;
+            border: 1px solid var(--border);
             border-radius: var(--radius-control) !important;
             box-shadow: none !important;
         }
@@ -10484,10 +10484,27 @@
         }
 
         // 通过 type 获取分类颜色信息，兼容老的硬编码 t-pol 等
+        function normalizeCatTint(style) {
+            const color = style?.color || '#64748b';
+            const rawBg = String(style?.bg || '').trim().toLowerCase();
+            const rawBorder = String(style?.border || '').trim().toLowerCase();
+            const isNeutralBg = !rawBg || rawBg === '#f1f5f9' || rawBg === '#f8fafc' || rawBg === '#ffffff' || rawBg === '#fff' || /15$/.test(rawBg);
+            const isNeutralBorder = !rawBorder || rawBorder === '#cbd5e1' || rawBorder === '#e2e8f0' || /40$/.test(rawBorder);
+            if (/^#[0-9a-fA-F]{6}$/.test(color) && color.toLowerCase() !== '#64748b') {
+                return {
+                    ...style,
+                    color,
+                    bg: isNeutralBg ? `color-mix(in srgb, ${color} 10%, #ffffff)` : style.bg,
+                    border: isNeutralBorder ? `color-mix(in srgb, ${color} 26%, #ffffff)` : style.border
+                };
+            }
+            return style;
+        }
+
         function getCatStyle(type) {
             const cats = getCategories();
             const cat = cats.find(c => c.type === type);
-            if (cat) return cat;
+            if (cat) return normalizeCatTint(cat);
             // 兼容旧数据中的颜色类
             const legacyMap = {
                 't-pol': { color: '#be123c', bg: '#fff1f2', border: '#fecdd3' },
@@ -10499,7 +10516,7 @@
                 't-life': { color: '#047857', bg: '#f0fdf4', border: '#bbf7d0' },
                 't-urgent': { color: '#be123c', bg: '#fef2f2', border: '#fecaca' },
             };
-            return legacyMap[type] || { color: '#64748b', bg: '#f8fafc', border: '#e2e8f0' };
+            return normalizeCatTint(legacyMap[type] || { color: '#64748b', bg: '#f8fafc', border: '#e2e8f0' });
         }
 
         function escapeHtml(text) {

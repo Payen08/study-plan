@@ -35,10 +35,24 @@
             return 'cat-4';
         };
         const categories = clone(state.settings.categories || []);
+        const defaultTints = {
+            'cat-0': { bg: '#f5f3ff', border: '#ddd6fe' },
+            'cat-1': { bg: '#fff1f2', border: '#fecdd3' },
+            'cat-2': { bg: '#eff6ff', border: '#bfdbfe' },
+            'cat-3': { bg: '#ecfdf5', border: '#a7f3d0' },
+            'cat-4': { bg: '#faf5ff', border: '#e9d5ff' },
+            'cat-5': { bg: '#ecfeff', border: '#a5f3fc' },
+            'cat-6': { bg: '#fef2f2', border: '#fecaca' },
+        };
         for (const subject of subjects.values()) {
             const type = subjectType(subject.id);
+            const color = subject.color || '#64748b';
+            const tint = defaultTints[type] || {
+                bg: /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}18` : '#f1f5f9',
+                border: /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}42` : '#cbd5e1'
+            };
             if (!categories.some(category => category.type === type)) categories.push({
-                type, name: subject.name || '学习', color: subject.color || '#64748b', bg: '#f1f5f9', border: '#cbd5e1'
+                type, name: subject.name || '学习', color, bg: tint.bg, border: tint.border
             });
         }
         if (categories.length) state.settings.categories = categories;
