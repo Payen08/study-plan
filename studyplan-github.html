@@ -1675,6 +1675,45 @@
             flex-shrink: 0;
         }
 
+        /* iPad / 平板 7 列日历防按钮折行 */
+        @media (min-width: 768px) and (max-width: 1180px) {
+            .day-card {
+                padding: 10px 8px !important;
+                min-height: 116px !important;
+            }
+            .day-card .day-header-mobile {
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 4px !important;
+                margin-bottom: 6px !important;
+            }
+            .day-card .day-label {
+                gap: 4px !important;
+                min-width: 0 !important;
+            }
+            .day-card .day-num {
+                width: 26px !important;
+                height: 26px !important;
+                font-size: 15px !important;
+            }
+            .day-card .holiday-tag {
+                font-size: 10px !important;
+                padding: 1px 5px !important;
+                white-space: nowrap !important;
+            }
+            .day-card .day-actions {
+                gap: 4px !important;
+            }
+            .day-card .action-btn.icon-btn {
+                width: 28px !important;
+                height: 28px !important;
+                min-width: 28px !important;
+                min-height: 28px !important;
+                border-radius: 8px !important;
+            }
+        }
+
         .day-num {
             display: inline-flex;
             align-items: center;
