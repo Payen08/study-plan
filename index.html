@@ -9765,7 +9765,7 @@
             <i class="fas fa-book"></i> 多维笔记本
         </button>
         <button class="quick-menu-item" onclick="closeQuickMenu(); window.StudyExamPapers?.open()">
-            <i class="fas fa-file-pdf" style="color:#ef4444"></i> 试卷库 · PDF
+            <i class="fas fa-file-pdf" style="color:#ef4444"></i> 试卷库 · PDF / Word
         </button>
         <button class="quick-menu-item" onclick="closeQuickMenu(); window.open('file:///Users/mac/Library/Mobile%20Documents/com~apple~CloudDocs/%E5%AD%A6%E4%B9%A0%E8%B5%84%E6%96%99/%E7%9F%A5%E8%AF%86%E5%BA%93.html', '_blank')">
             <i class="fas fa-book-open" style="color:#6366f1"></i> 本地知识库
@@ -10028,9 +10028,9 @@
                                     <i class="fas fa-bars" aria-hidden="true"></i>
                                 </button>
                             </div>
-                            <input type="file" id="notebook-md-file-input" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden onchange="handleNotebookMdFileChange(event)">
-                            <button type="button" class="notebook-import-inline-btn" onclick="triggerNotebookMdImport()" title="导入 Markdown 文档（支持多选或拖拽）" aria-label="导入 Markdown 文档">
-                                <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15L12 3M12 3L16 7.375M12 3L8 7.375" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 21H9C6.17157 21 4.75736 21 3.87868 20.1213C3 19.2426 3 17.8284 3 15V13C3 12.4477 3.44772 12 4 12C4.55228 12 5 12.4477 5 13V15C5 16.8856 5 17.8284 5.58579 18.4142C6.17157 19 7.11438 19 9 19H15C16.8856 19 17.8284 19 18.4142 18.4142C19 17.8284 19 16.8856 19 15V13C19 12.4477 19.4477 12 20 12C20.5523 12 21 12.4477 21 13V15C21 17.8284 21 19.2426 20.1213 20.1213C19.2426 21 17.8284 21 15 21Z" fill="currentColor"/></svg><span>导入<span class="notebook-add-inline-extra"> MD</span></span>
+                            <input type="file" id="notebook-md-file-input" accept=".md,.markdown,.txt,.docx,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden onchange="handleNotebookMdFileChange(event)">
+                            <button type="button" class="notebook-import-inline-btn" onclick="triggerNotebookMdImport()" title="导入 Markdown 或 Word (.docx) 文档（支持多选或拖拽）" aria-label="导入文档">
+                                <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15L12 3M12 3L16 7.375M12 3L8 7.375" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 21H9C6.17157 21 4.75736 21 3.87868 20.1213C3 19.2426 3 17.8284 3 15V13C3 12.4477 3.44772 12 4 12C4.55228 12 5 12.4477 5 13V15C5 16.8856 5 17.8284 5.58579 18.4142C6.17157 19 7.11438 19 9 19H15C16.8856 19 17.8284 19 18.4142 18.4142C19 17.8284 19 16.8856 19 15V13C19 12.4477 19.4477 12 20 12C20.5523 12 21 12.4477 21 13V15C21 17.8284 21 19.2426 20.1213 20.1213C19.2426 21 17.8284 21 15 21Z" fill="currentColor"/></svg><span>导入<span class="notebook-add-inline-extra">文档</span></span>
                             </button>
                             <button type="button" class="notebook-add-inline-btn" onclick="createNotebookNote()" title="新建笔记">
                                 <i class="fas fa-plus" aria-hidden="true"></i><span>新建<span class="notebook-add-inline-extra">笔记</span></span>
@@ -15897,12 +15897,37 @@
             await importNotebookMarkdownFiles(files);
         };
 
+        let notebookMammothPromise = null;
+        function ensureNotebookMammothJs() {
+            if (window.mammoth) return Promise.resolve(window.mammoth);
+            if (notebookMammothPromise) return notebookMammothPromise;
+            notebookMammothPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js';
+                script.async = true;
+                script.onload = () => window.mammoth ? resolve(window.mammoth) : reject(new Error('Word 解析库加载失败'));
+                script.onerror = () => {
+                    notebookMammothPromise = null;
+                    reject(new Error('无法加载 Word (.docx) 解析引擎，请检查网络'));
+                };
+                document.head.appendChild(script);
+            });
+            return notebookMammothPromise;
+        }
+
         async function importNotebookMarkdownFiles(files) {
-            const validFiles = Array.from(files || []).filter(f =>
-                f && (/\.(md|markdown|txt)$/i.test(f.name || '') || /^text\/(markdown|plain)/i.test(f.type || ''))
+            const list = Array.from(files || []).filter(Boolean);
+            if (list.some(f => /\.doc$/i.test(f.name || '')) && !list.some(f => /\.(md|markdown|txt|docx)$/i.test(f.name || ''))) {
+                showToast('旧版 .doc 暂不支持直接解析，请先另存为 .docx 或导出 .pdf');
+                return;
+            }
+            const validFiles = list.filter(f =>
+                /\.(md|markdown|txt|docx)$/i.test(f.name || '')
+                || /^text\/(markdown|plain)/i.test(f.type || '')
+                || (f.type || '').includes('wordprocessingml.document')
             );
             if (!validFiles.length) {
-                showToast('请选择 .md、.markdown 或 .txt 文档');
+                showToast('请选择 .md、.docx 或 .txt 文档');
                 return;
             }
             if (notebookEditorDirty) commitNotebookDraft();
@@ -15914,25 +15939,44 @@
             const imported = [];
             for (const file of validFiles) {
                 try {
-                    const text = await file.text();
-                    const parsed = parseImportedMarkdownFile(file.name, text);
-                    const html = StudyMarkdown.render(parsed.markdown || '');
-                    const entry = upsertNotebookEntry({
-                        dateKey,
-                        subjectType,
-                        folderId,
-                        title: parsed.title,
-                        format: 'markdown',
-                        markdown: parsed.markdown,
-                        html: html || '<p><br></p>'
-                    });
-                    if (entry) imported.push(entry);
+                    const isDocx = /\.docx$/i.test(file.name || '') || (file.type || '').includes('wordprocessingml.document');
+                    if (isDocx) {
+                        const mammoth = await ensureNotebookMammothJs();
+                        const arrayBuffer = await file.arrayBuffer();
+                        const res = await mammoth.convertToHtml({ arrayBuffer });
+                        const cleanHtml = sanitizeRichHtml(res?.value || '') || '<p><br></p>';
+                        const title = String(file.name || '导入的 Word 文档').replace(/\.docx$/i, '').trim() || '导入的 Word 文档';
+                        const entry = upsertNotebookEntry({
+                            dateKey,
+                            subjectType,
+                            folderId,
+                            title,
+                            format: 'html',
+                            markdown: null,
+                            html: cleanHtml
+                        });
+                        if (entry) imported.push(entry);
+                    } else {
+                        const text = await file.text();
+                        const parsed = parseImportedMarkdownFile(file.name, text);
+                        const html = StudyMarkdown.render(parsed.markdown || '');
+                        const entry = upsertNotebookEntry({
+                            dateKey,
+                            subjectType,
+                            folderId,
+                            title: parsed.title,
+                            format: 'markdown',
+                            markdown: parsed.markdown,
+                            html: html || '<p><br></p>'
+                        });
+                        if (entry) imported.push(entry);
+                    }
                 } catch (err) {
-                    console.warn('导入 Markdown 失败:', file?.name, err);
+                    console.warn('导入文档失败:', file?.name, err);
                 }
             }
             if (!imported.length) {
-                showToast('❌ 导入失败，请检查文件编码是否为 UTF-8');
+                showToast('❌ 导入失败，请检查文件格式（支持 .md / .docx / .txt）');
                 return;
             }
             refresh();
@@ -15946,7 +15990,7 @@
                 window.selectNotebookEntry(imported[0].id);
                 showToast(`✅ 已导入「${imported[0].title}」`);
             } else {
-                showToast(`✅ 已导入 ${imported.length} 篇 Markdown 笔记`);
+                showToast(`✅ 已导入 ${imported.length} 篇文档笔记`);
             }
         }
 

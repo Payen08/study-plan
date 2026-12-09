@@ -6,6 +6,7 @@
     const DB_VERSION = 1;
     const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
     const PDFJS_WORKER_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const MAMMOTH_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js';
 
     const INK_COLORS = [
         { id: 'red', hex: '#ef4444', label: '批改红' },
@@ -24,6 +25,7 @@
     const state = {
         dbPromise: null,
         pdfJsPromise: null,
+        mammothPromise: null,
         open: false,
         step: 'library', // 'library' | 'viewer'
         papers: [],
@@ -31,6 +33,7 @@
         searchQuery: '',
         activePaper: null,
         pdfDoc: null,
+        docxHtml: '',
         currentPage: 1,
         viewMode: 'single', // 'single' | 'double'
         zoom: 1.0,
@@ -49,10 +52,27 @@
 
     function normalizePaperKey(title) {
         return String(title || '')
-            .replace(/\.pdf$/i, '')
+            .replace(/\.(pdf|docx)$/i, '')
             .trim()
             .toLowerCase()
             .replace(/\s+/g, ' ');
+    }
+
+    function ensureMammothJs() {
+        if (window.mammoth) return Promise.resolve(window.mammoth);
+        if (state.mammothPromise) return state.mammothPromise;
+        state.mammothPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = MAMMOTH_CDN;
+            script.async = true;
+            script.onload = () => window.mammoth ? resolve(window.mammoth) : reject(new Error('Word 解析库加载失败'));
+            script.onerror = () => {
+                state.mammothPromise = null;
+                reject(new Error('无法加载 Word (.docx) 解析引擎，请检查网络'));
+            };
+            document.head.appendChild(script);
+        });
+        return state.mammothPromise;
     }
 
     function compactStrokesMap(strokesByPage) {
@@ -637,6 +657,25 @@
                 user-select: none;
                 -webkit-user-select: none;
             }
+            .ep-docx-sheet {
+                background: #ffffff;
+                color: #11181c;
+                padding: 44px 48px;
+                box-sizing: border-box;
+                font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+                font-size: 15px;
+                line-height: 1.8;
+                user-select: none;
+                -webkit-user-select: none;
+            }
+            .ep-docx-sheet h1 { font-size: 1.55em; font-weight: 800; margin: 0 0 14px; }
+            .ep-docx-sheet h2 { font-size: 1.3em; font-weight: 700; margin: 18px 0 10px; }
+            .ep-docx-sheet h3 { font-size: 1.12em; font-weight: 700; margin: 14px 0 8px; }
+            .ep-docx-sheet p { margin: 0 0 10px; }
+            .ep-docx-sheet ul, .ep-docx-sheet ol { padding-left: 22px; margin: 0 0 12px; }
+            .ep-docx-sheet table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+            .ep-docx-sheet th, .ep-docx-sheet td { border: 1px solid #d4d4d8; padding: 6px 10px; text-align: left; }
+            .ep-docx-sheet img { max-width: 100%; height: auto; border-radius: 6px; }
             .ep-ink-canvas {
                 position: absolute;
                 inset: 0;
@@ -766,9 +805,9 @@
                     <div id="ep-subject-filters" class="ep-filter-row"></div>
                     <div class="ep-toolbar">
                         <input type="text" id="ep-search-input" class="ep-search" placeholder="搜索试卷名称或科目…">
-                        <input type="file" id="ep-file-input" accept=".pdf,application/pdf" multiple hidden>
+                        <input type="file" id="ep-file-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
                         <button type="button" id="ep-upload-btn" class="ep-icon-btn primary">
-                            <i class="fas fa-cloud-upload-alt"></i><span>上传 PDF</span>
+                            <i class="fas fa-cloud-upload-alt"></i><span>上传 PDF / Word</span>
                         </button>
                     </div>
                     <div id="ep-paper-grid" class="ep-grid"></div>
@@ -1008,10 +1047,13 @@
             const pKey = p.paperKey || normalizePaperKey(p.title);
             const cloudRec = cloudMap[pKey];
             const cloudHint = cloudRec?.strokeCount ? ` · ☁️ ${cloudRec.strokeCount} 笔` : '';
+            const isDocx = p.fileKind === 'docx';
+            const iconStyle = isDocx ? 'background:rgba(37,99,235,0.12);color:#2563eb;' : '';
+            const iconCls = isDocx ? 'fa-file-word' : 'fa-file-pdf';
             return `
             <div class="ep-card" data-paper-id="${esc(p.id)}">
                 <div class="ep-card-top">
-                    <span class="ep-pdf-icon"><i class="fas fa-file-pdf"></i></span>
+                    <span class="ep-pdf-icon" style="${iconStyle}"><i class="fas ${iconCls}"></i></span>
                     <button type="button" class="ep-icon-btn danger" data-del-id="${esc(p.id)}" title="删除试卷" style="height:28px !important;min-height:28px !important;min-width:28px !important;padding:0 !important;">
                         <i class="fas fa-trash-alt" style="font-size:12px;"></i>
                     </button>
@@ -1019,7 +1061,7 @@
                 <div class="ep-card-title">${esc(p.title)}</div>
                 <div class="ep-card-meta">
                     <span class="ep-badge">${esc(subjectName(p.subjectType))}</span>
-                    <span>${p.pageCount ? `${p.pageCount} 页 · ` : ''}${formatFileSize(p.size)}${cloudHint}</span>
+                    <span>${isDocx ? 'Word · ' : (p.pageCount ? `${p.pageCount} 页 · ` : '')}${formatFileSize(p.size)}${cloudHint}</span>
                 </div>
             </div>`;
         }).join('');
@@ -1059,9 +1101,18 @@
     }
 
     async function importPdfFiles(files) {
-        const pdfs = files.filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
-        if (!pdfs.length) {
-            toast('请选择 PDF 格式的试卷文件');
+        const raw = Array.from(files || []).filter(Boolean);
+        if (raw.some(f => /\.doc$/i.test(f.name || '')) && !raw.some(f => /\.(pdf|docx)$/i.test(f.name || ''))) {
+            toast('旧版 .doc 暂不支持直接解析，请先另存为 .docx 或导出 .pdf');
+            return;
+        }
+        const docs = raw.filter(f =>
+            /\.(pdf|docx)$/i.test(f.name || '')
+            || f.type === 'application/pdf'
+            || (f.type || '').includes('wordprocessingml.document')
+        );
+        if (!docs.length) {
+            toast('请选择 PDF 或 Word (.docx) 试卷文件');
             return;
         }
         const subjectType = state.subjectFilter !== 'all' ? state.subjectFilter : (getSubjects()[0]?.type || 'cat-4');
@@ -1069,29 +1120,38 @@
         state.relinkTargetKey = null;
         let lastId = null;
         let updatedExisting = false;
-        for (const file of pdfs) {
+        for (const file of docs) {
             try {
-                const blob = new Blob([file], { type: 'application/pdf' });
+                const isDocx = /\.docx$/i.test(file.name || '') || (file.type || '').includes('wordprocessingml.document');
+                const fileKind = isDocx ? 'docx' : 'pdf';
+                const blob = new Blob([file], {
+                    type: isDocx
+                        ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                        : 'application/pdf'
+                });
                 const now = new Date().toISOString();
-                const fileTitle = (file.name || '未命名试卷').replace(/\.pdf$/i, '');
+                const fileTitle = (file.name || '未命名试卷').replace(/\.(pdf|docx)$/i, '');
                 const paperKey = relinkKey || normalizePaperKey(fileTitle);
                 const existing = state.papers.find(p => (p.paperKey || normalizePaperKey(p.title)) === paperKey);
-                let pageCount = 0;
-                const probeUrl = URL.createObjectURL(blob);
-                try {
-                    const pdfjs = await ensurePdfJs();
-                    const doc = await pdfjs.getDocument({ url: probeUrl }).promise;
-                    pageCount = doc.numPages || 0;
-                    doc.destroy();
-                } catch (_) {} finally {
-                    URL.revokeObjectURL(probeUrl);
+                let pageCount = isDocx ? 1 : 0;
+                if (!isDocx) {
+                    const probeUrl = URL.createObjectURL(blob);
+                    try {
+                        const pdfjs = await ensurePdfJs();
+                        const doc = await pdfjs.getDocument({ url: probeUrl }).promise;
+                        pageCount = doc.numPages || 0;
+                        doc.destroy();
+                    } catch (_) {} finally {
+                        URL.revokeObjectURL(probeUrl);
+                    }
                 }
                 if (existing) {
                     await dbPut('papers', {
                         ...existing,
                         paperKey,
+                        fileKind,
                         size: file.size || blob.size,
-                        pageCount: pageCount || existing.pageCount || 0,
+                        pageCount: pageCount || existing.pageCount || 1,
                         blob,
                         data: undefined,
                         updatedAt: now
@@ -1104,6 +1164,7 @@
                     await dbPut('papers', {
                         id,
                         paperKey,
+                        fileKind,
                         title: cloudRec?.title || fileTitle,
                         subjectType: cloudRec?.subjectType || subjectType,
                         size: file.size || blob.size,
@@ -1117,16 +1178,16 @@
                     lastId = id;
                 }
             } catch (err) {
-                console.warn('导入 PDF 失败:', err);
+                console.warn('导入试卷失败:', err);
             }
         }
         await loadPapers();
         renderLibraryGrid();
-        if (pdfs.length === 1 && lastId) {
-            toast(updatedExisting ? '✅ 已更新 PDF 源文件，原有笔迹已保留' : '✅ 试卷已导入，正在打开…');
+        if (docs.length === 1 && lastId) {
+            toast(updatedExisting ? '✅ 已更新源文件，原有笔迹已保留' : '✅ 试卷已导入，正在打开…');
             openPaper(lastId);
         } else if (lastId) {
-            toast(`✅ 已导入 ${pdfs.length} 份 PDF 试卷`);
+            toast(`✅ 已导入 ${docs.length} 份试卷`);
         }
     }
 
@@ -1185,25 +1246,24 @@
         state.strokesByPage.clear();
         state.redoByPage.clear();
 
+        const isDocx = paper.fileKind === 'docx';
+        state.docxHtml = '';
         document.getElementById('ep-library-view').hidden = true;
         document.getElementById('ep-viewer-view').hidden = false;
         document.getElementById('ep-back-btn').hidden = false;
-        document.getElementById('ep-view-mode-seg').hidden = false;
+        document.getElementById('ep-view-mode-seg').hidden = isDocx;
         document.getElementById('ep-relink-btn').hidden = false;
-        document.getElementById('ep-export-btn').hidden = false;
-        document.getElementById('ep-header-title').textContent = paper.title || 'PDF 试卷';
-        document.getElementById('ep-header-badge').textContent = subjectName(paper.subjectType);
+        document.getElementById('ep-export-btn').hidden = isDocx;
+        document.getElementById('ep-header-title').textContent = paper.title || (isDocx ? 'Word 试卷' : 'PDF 试卷');
+        document.getElementById('ep-header-badge').textContent = `${subjectName(paper.subjectType)}${isDocx ? ' · Word' : ''}`;
         syncViewModeUI();
         setTool(state.tool);
 
         const spread = document.getElementById('ep-spread');
-        spread.innerHTML = '<div class="ep-loading">正在加载 PDF 试卷…</div>';
+        spread.innerHTML = `<div class="ep-loading">正在加载 ${isDocx ? 'Word' : 'PDF'} 试卷…</div>`;
 
         try {
-            const [pdfjs, strokeRows] = await Promise.all([
-                ensurePdfJs(),
-                dbGetPaperStrokes(paper.id)
-            ]);
+            const strokeRows = await dbGetPaperStrokes(paper.id);
             let localLatestAt = 0;
             strokeRows.forEach(row => {
                 if (Array.isArray(row.strokes) && row.strokes.length) {
@@ -1223,6 +1283,18 @@
                     if (cloudPages.size) toast('☁️ 已从云端恢复手写笔迹');
                 }
             }
+            if (isDocx) {
+                const mammoth = await ensureMammothJs();
+                const buf = paper.blob ? await paper.blob.arrayBuffer() : paper.data;
+                const res = await mammoth.convertToHtml({ arrayBuffer: buf });
+                const rawHtml = res?.value || '<p>文档内容为空</p>';
+                state.docxHtml = typeof window.sanitizeRichHtml === 'function' ? window.sanitizeRichHtml(rawHtml) : rawHtml;
+                state.pdfDoc = null;
+                state.currentPage = 1;
+                await renderCurrentSpread();
+                return;
+            }
+            const pdfjs = await ensurePdfJs();
             let doc;
             if (paper.blob) {
                 state.activeBlobUrl = URL.createObjectURL(paper.blob);
@@ -1274,6 +1346,7 @@
     }
 
     function getVisiblePages() {
+        if (state.activePaper?.fileKind === 'docx') return [1];
         if (!state.pdfDoc) return [];
         const total = state.pdfDoc.numPages;
         if (state.viewMode === 'double') {
@@ -1316,6 +1389,53 @@
     }
 
     async function renderCurrentSpread() {
+        const stage = document.getElementById('ep-stage');
+        const spread = document.getElementById('ep-spread');
+        const zoomLabel = document.getElementById('ep-zoom-label');
+        if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+
+        // Word (.docx) sheet rendering with full Apple Pencil ink canvas overlay
+        if (state.activePaper?.fileKind === 'docx') {
+            const indicator = document.getElementById('ep-page-indicator');
+            if (indicator) indicator.textContent = 'Word';
+            document.getElementById('ep-prev-btn').disabled = true;
+            document.getElementById('ep-next-btn').disabled = true;
+
+            const availW = Math.max(320, (stage.clientWidth || 900) - 44);
+            const cssW = Math.round(Math.min(860, availW) * state.zoom);
+            const minH = Math.round(cssW * 1.414);
+            const dpr = Math.min(2.0, window.devicePixelRatio || 1);
+
+            spread.innerHTML = '';
+            const wrap = document.createElement('div');
+            wrap.className = 'ep-page-wrap';
+            wrap.dataset.pageNum = '1';
+            wrap.style.width = `${cssW}px`;
+
+            const sheet = document.createElement('div');
+            sheet.className = 'ep-docx-sheet';
+            sheet.style.width = `${cssW}px`;
+            sheet.style.minHeight = `${minH}px`;
+            sheet.innerHTML = state.docxHtml || '<p>文档内容为空</p>';
+
+            const inkCanvas = document.createElement('canvas');
+            inkCanvas.className = 'ep-ink-canvas';
+            inkCanvas.dataset.pageNum = '1';
+
+            wrap.appendChild(sheet);
+            wrap.appendChild(inkCanvas);
+            spread.appendChild(wrap);
+
+            // Size ink canvas to exact rendered sheet height
+            const realH = Math.max(minH, sheet.scrollHeight || sheet.offsetHeight || minH);
+            wrap.style.height = `${realH}px`;
+            inkCanvas.width = Math.round(cssW * dpr);
+            inkCanvas.height = Math.round(realH * dpr);
+            attachInkCanvasEvents(inkCanvas, 1);
+            redrawInkCanvas(inkCanvas, 1);
+            return;
+        }
+
         if (!state.pdfDoc) return;
         const token = ++state.renderToken;
         const pages = getVisiblePages();
@@ -1324,13 +1444,9 @@
         if (indicator) {
             indicator.textContent = pages.length === 2 ? `${pages[0]}-${pages[1]} / ${total}` : `${pages[0]} / ${total}`;
         }
-        const zoomLabel = document.getElementById('ep-zoom-label');
-        if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
         document.getElementById('ep-prev-btn').disabled = pages[0] <= 1;
         document.getElementById('ep-next-btn').disabled = pages[pages.length - 1] >= total;
 
-        const stage = document.getElementById('ep-stage');
-        const spread = document.getElementById('ep-spread');
         const availW = Math.max(300, (stage.clientWidth || 900) - 44);
         const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
         const dpr = Math.min(2.2, window.devicePixelRatio || 1);
