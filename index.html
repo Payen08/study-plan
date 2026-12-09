@@ -8961,6 +8961,245 @@
             filter: brightness(0.95);
         }
 
+        /* HeroUI Add/Edit Task Dialog */
+        #add-task-modal .nb-task-dialog,
+        #task-manage-modal .nb-task-dialog {
+            width: min(440px, calc(100vw - 32px)) !important;
+            padding: 22px 22px 20px !important;
+            border-radius: 24px !important;
+            background: var(--surface, #ffffff) !important;
+            border: 1px solid var(--border, rgba(15, 23, 42, 0.08)) !important;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+        }
+
+        .nb-task-dialog-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .nb-task-dialog-title {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+        }
+
+        .nb-task-dialog-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: var(--accent-soft, #e6f1fe);
+            color: var(--accent, #006fee);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 36px;
+        }
+
+        .nb-task-dialog-icon svg {
+            width: 19px;
+            height: 19px;
+        }
+
+        .nb-task-dialog-title h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--foreground, #11181c);
+            line-height: 1.25;
+        }
+
+        .nb-task-dialog-title p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--muted, #71717a);
+            line-height: 1.2;
+        }
+
+        .nb-task-dialog-close {
+            width: 32px !important;
+            height: 32px !important;
+            min-width: 32px !important;
+            min-height: 32px !important;
+            border: none !important;
+            border-radius: 999px !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--muted, #71717a) !important;
+            font-size: 18px !important;
+            line-height: 1;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .nb-task-dialog-close:hover {
+            background: color-mix(in srgb, var(--foreground, #18181b) 10%, transparent) !important;
+            color: var(--foreground, #18181b) !important;
+        }
+
+        #add-task-modal .nb-task-input,
+        #task-manage-modal .nb-task-textarea {
+            width: 100%;
+            border-radius: 14px !important;
+            border: 1.5px solid transparent !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #11181c) !important;
+            font-size: 14px !important;
+            font-weight: 500;
+            padding: 12px 14px !important;
+            margin-bottom: 16px;
+            outline: none !important;
+            box-shadow: none !important;
+            resize: none;
+            transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        #add-task-modal .nb-task-input:focus,
+        #task-manage-modal .nb-task-textarea:focus {
+            background: var(--surface, #ffffff) !important;
+            border-color: var(--accent, #006fee) !important;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #006fee) 14%, transparent) !important;
+        }
+
+        .nb-task-section {
+            margin-bottom: 16px;
+        }
+
+        .nb-task-section-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted, #71717a);
+            margin-bottom: 8px;
+        }
+
+        .nb-period-segment {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            padding: 4px;
+            border-radius: 14px;
+            background: var(--surface-secondary, #f4f4f5);
+        }
+
+        .nb-period-pill {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 34px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted, #71717a);
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .nb-period-input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+            width: 0;
+            height: 0;
+        }
+
+        .nb-period-pill:has(input:checked) {
+            background: var(--surface, #ffffff);
+            color: var(--foreground, #11181c);
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+        }
+
+        .nb-task-type-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        #type-selector-container .type-option {
+            height: 32px !important;
+            min-height: 32px !important;
+            padding: 0 13px !important;
+            border-radius: 999px !important;
+            font-size: 12.5px !important;
+            font-weight: 600 !important;
+            border: 1px solid transparent !important;
+            transition: transform 0.12s ease, filter 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        #type-selector-container .type-option:hover {
+            transform: translateY(-1px);
+        }
+
+        .nb-task-dialog-foot {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .nb-task-btn {
+            flex: 1;
+            height: 42px !important;
+            min-height: 42px !important;
+            border-radius: 13px !important;
+            border: none !important;
+            font-size: 14px !important;
+            font-weight: 650 !important;
+            cursor: pointer;
+            box-shadow: none !important;
+            transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+        }
+
+        .nb-task-btn.secondary {
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #3f3f46) !important;
+        }
+
+        .nb-task-btn.secondary:hover {
+            background: color-mix(in srgb, var(--foreground, #18181b) 10%, transparent) !important;
+        }
+
+        .nb-task-btn.primary {
+            background: var(--accent, #006fee) !important;
+            color: #ffffff !important;
+        }
+
+        .nb-task-btn.primary:hover {
+            filter: brightness(1.06);
+        }
+
+        .nb-task-btn.danger {
+            flex: 0 0 auto;
+            padding: 0 16px !important;
+            background: rgba(243, 18, 96, 0.10) !important;
+            color: #f31260 !important;
+        }
+
+        .nb-task-btn.danger:hover {
+            background: rgba(243, 18, 96, 0.16) !important;
+        }
+
+        body.dark-mode #add-task-modal .nb-task-dialog,
+        body.dark-mode #task-manage-modal .nb-task-dialog {
+            background: #18181b !important;
+            border-color: #27272a !important;
+        }
+
+        body.dark-mode .nb-period-segment {
+            background: #27272a;
+        }
+
+        body.dark-mode .nb-period-pill:has(input:checked) {
+            background: #3f3f46;
+            color: #fafafa;
+        }
+
         body.hero-ui .ai-profile-save-btn,
         body.hero-ui.dark-mode .ai-profile-save-btn {
             min-height: 46px;
@@ -9216,78 +9455,88 @@
         </div>
     </div>
 
-    <!-- 任务管理面板 (底部弹出) -->
+    <!-- 任务管理面板 (HeroUI Dialog) -->
     <div id="task-manage-modal" class="modal-overlay">
-        <div class="modal-content center-modal-content bg-white">
-            <h3 class="font-bold text-lg mb-4 text-slate-800">管理任务</h3>
-
-            <textarea id="edit-task-input" rows="3"
-                class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl mb-4 outline-none focus:ring-2 focus:ring-blue-500 text-base resize-none"></textarea>
-
-            <div class="flex gap-3 mb-2">
-                <button onclick="saveEditedTask()"
-                    class="flex-1 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-200 hover:bg-blue-700 transition">保存修改</button>
+        <div class="modal-content center-modal-content nb-task-dialog">
+            <div class="nb-task-dialog-head">
+                <div class="nb-task-dialog-title">
+                    <span class="nb-task-dialog-icon">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 22H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13.8881 3.66293L14.6296 2.92142C15.8581 1.69286 17.85 1.69286 19.0786 2.92142C20.3071 4.14999 20.3071 6.14188 19.0786 7.37044L18.3371 8.11195M13.8881 3.66293L7.07106 10.4799C6.17992 11.4271 5.58107 12.396 5.13245 13.6167L4.04356 16.8833C3.94194 17.1882 4.02128 17.5243 4.2485 17.7515C4.47573 17.9787 4.81182 18.0581 5.11667 17.9564L8.38334 16.8675C9.60398 16.4189 10.5729 15.8201 11.5201 14.9289L18.3371 8.11195" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </span>
+                    <div>
+                        <h3>管理任务</h3>
+                        <p>修改任务内容或删除该条目</p>
+                    </div>
+                </div>
+                <button type="button" class="nb-task-dialog-close" onclick="closeTaskManage()" aria-label="关闭">&times;</button>
             </div>
-            <div class="flex gap-3">
-                <button onclick="closeTaskManage()"
-                    class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold text-sm hover:bg-slate-200 transition">取消</button>
-                <button onclick="deleteCurrentTask()"
-                    class="flex-1 py-3 bg-slate-50 text-slate-500 border border-slate-200 rounded-xl font-bold text-sm hover:bg-slate-100 transition">删除任务</button>
+
+            <textarea id="edit-task-input" rows="3" class="nb-task-textarea" placeholder="输入任务内容…"></textarea>
+
+            <div class="nb-task-dialog-foot">
+                <button type="button" onclick="deleteCurrentTask()" class="nb-task-btn danger">删除</button>
+                <button type="button" onclick="closeTaskManage()" class="nb-task-btn secondary">取消</button>
+                <button type="button" onclick="saveEditedTask()" class="nb-task-btn primary">保存修改</button>
             </div>
         </div>
     </div>
 
-    <!-- 添加任务 Modal -->
+    <!-- 添加任务 Modal (HeroUI Dialog) -->
     <div id="add-task-modal" class="modal-overlay">
-        <div class="modal-content center-modal-content bg-white">
-            <h3 class="hero-modal-title font-bold text-lg mb-3 text-slate-800">
-                <i class="fas fa-plus" aria-hidden="true"></i><span>新增任务</span>
-            </h3>
-            <input type="text" id="new-task-input"
-                class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl mb-4 outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                placeholder="例如：背诵英语单词..." onkeydown="if(event.key === 'Enter') confirmAddTask()">
+        <div class="modal-content center-modal-content nb-task-dialog">
+            <div class="nb-task-dialog-head">
+                <div class="nb-task-dialog-title">
+                    <span class="nb-task-dialog-icon">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/><path d="M12 8V16M8 12H16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </span>
+                    <div>
+                        <h3>新增任务</h3>
+                        <p id="add-task-start-date" class="nb-task-dialog-date"></p>
+                    </div>
+                </div>
+                <button type="button" class="nb-task-dialog-close" onclick="window.closeAddTaskModal()" aria-label="关闭">&times;</button>
+            </div>
 
-            <!-- 日期 + 时段行 -->
-            <div class="task-schedule-row flex items-center gap-4 py-3 mb-4 border-t border-b border-slate-100">
-                <i class="far fa-clock text-slate-400" style="font-size:15px"></i>
-                <span id="add-task-start-date" class="font-bold text-slate-800 text-sm"></span>
-                <div class="flex items-center gap-4 ml-auto">
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                        <input type="checkbox" name="task-period" value="全天"
-                            class="period-check w-3.5 h-3.5 rounded accent-blue-500" checked
+            <input type="text" id="new-task-input" class="nb-task-input"
+                placeholder="例如：背诵英语单词、完成肖四第一套…" onkeydown="if(event.key === 'Enter') confirmAddTask()">
+
+            <!-- HeroUI Segmented 时段选择 -->
+            <div class="nb-task-section">
+                <div class="nb-task-section-label">时间段</div>
+                <div class="nb-period-segment" role="group" aria-label="选择任务时段">
+                    <label class="nb-period-pill">
+                        <input type="checkbox" name="task-period" value="全天" class="period-check nb-period-input" checked
                             onchange="window.onPeriodChange(this)">
-                        <span class="text-xs text-slate-600">全天</span>
+                        <span>全天</span>
                     </label>
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                        <input type="checkbox" name="task-period" value="上午"
-                            class="period-check w-3.5 h-3.5 rounded accent-blue-500"
+                    <label class="nb-period-pill">
+                        <input type="checkbox" name="task-period" value="上午" class="period-check nb-period-input"
                             onchange="window.onPeriodChange(this)">
-                        <span class="text-xs text-slate-600">上午</span>
+                        <span>上午</span>
                     </label>
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                        <input type="checkbox" name="task-period" value="下午"
-                            class="period-check w-3.5 h-3.5 rounded accent-blue-500"
+                    <label class="nb-period-pill">
+                        <input type="checkbox" name="task-period" value="下午" class="period-check nb-period-input"
                             onchange="window.onPeriodChange(this)">
-                        <span class="text-xs text-slate-600">下午</span>
+                        <span>下午</span>
                     </label>
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                        <input type="checkbox" name="task-period" value="晚上"
-                            class="period-check w-3.5 h-3.5 rounded accent-blue-500"
+                    <label class="nb-period-pill">
+                        <input type="checkbox" name="task-period" value="晚上" class="period-check nb-period-input"
                             onchange="window.onPeriodChange(this)">
-                        <span class="text-xs text-slate-600">晚上</span>
+                        <span>晚上</span>
                     </label>
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-2 py-3 mb-3" id="type-selector-container">
-                <!-- JS 动态生成分类 -->
+            <div class="nb-task-section">
+                <div class="nb-task-section-label">科目分类</div>
+                <div class="nb-task-type-grid" id="type-selector-container">
+                    <!-- JS 动态生成分类 -->
+                </div>
             </div>
 
-            <div class="flex gap-3">
-                <button onclick="window.closeAddTaskModal()"
-                    class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold text-sm hover:bg-slate-200 transition">取消</button>
-                <button onclick="confirmAddTask()"
-                    class="flex-1 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-200 hover:bg-blue-700 transition">确认添加</button>
+            <div class="nb-task-dialog-foot">
+                <button type="button" onclick="window.closeAddTaskModal()" class="nb-task-btn secondary">取消</button>
+                <button type="button" onclick="confirmAddTask()" class="nb-task-btn primary">确认添加</button>
             </div>
         </div>
     </div>
@@ -12057,11 +12306,12 @@
                 const opt = document.createElement('div');
                 opt.className = 'type-option';
                 opt.dataset.val = c.type;
-                const color = sanitizeColor(c.color);
+                const tinted = normalizeCatTint(c);
+                const color = sanitizeColor(tinted.color);
                 opt.style.setProperty('--c', color);
                 opt.style.color = color;
-                opt.style.background = sanitizeCssColor(c.bg, '#f8fafc');
-                opt.style.borderColor = sanitizeCssColor(c.border, '#e2e8f0');
+                opt.style.background = tinted.bg || `color-mix(in srgb, ${color} 10%, #ffffff)`;
+                opt.style.borderColor = tinted.border || `color-mix(in srgb, ${color} 22%, #ffffff)`;
                 opt.textContent = c.name || '未命名';
                 opt.addEventListener('click', () => window.selectType(c.type, opt));
                 container.appendChild(opt);
@@ -16933,11 +17183,11 @@
                     });
                 });
                 Object.values(state.notebookEntries || {}).forEach(entry => {
-                    const text = (entry.content || textFromHtml(entry.html || '') || '').trim();
+                    const text = (entry.markdown || entry.content || textFromHtml(entry.html || '') || '').trim();
                     if (!text) return;
                     candidates.push({
                         id: entry.id || `entry-${year}-${entry.dateKey}-${entry.title || ''}`,
-                        source: '笔记本',
+                        source: '多维笔记本',
                         year,
                         dateKey: entry.dateKey || '',
                         dateLabel: entry.dateKey ? keyToLabel(entry.dateKey) : '',
@@ -17341,12 +17591,12 @@
 
         function stripAiToolJson(text) {
             let clean = String(text || '');
-            clean = clean.replace(/```(?:json)?\s*[\s\S]*?"action"\s*:\s*"(?:create_tasks|create_reminders)"[\s\S]*?```/gi, '');
+            clean = clean.replace(/```(?:json)?\s*[\s\S]*?"action"\s*:\s*"(?:create_tasks|update_tasks|delete_tasks|create_reminders)"[\s\S]*?```/gi, '');
             const first = clean.indexOf('{');
             const last = clean.lastIndexOf('}');
             if (first > -1 && last > first) {
                 const jsonPart = clean.slice(first, last + 1);
-                if (/"action"\s*:\s*"(?:create_tasks|create_reminders)"/.test(jsonPart)) {
+                if (/"action"\s*:\s*"(?:create_tasks|update_tasks|delete_tasks|create_reminders)"/.test(jsonPart)) {
                     clean = `${clean.slice(0, first)}${clean.slice(last + 1)}`;
                 }
             }
@@ -17363,6 +17613,8 @@
             if (clean) return clean;
             const actions = extractAiJsonActions(raw);
             if (actions.some(action => action.action === 'create_tasks')) return '我已生成日历任务，正在写入。';
+            if (actions.some(action => action.action === 'update_tasks')) return '我已更新对应的日历任务。';
+            if (actions.some(action => action.action === 'delete_tasks')) return '我已删除指定的日历任务。';
             if (actions.some(action => action.action === 'create_reminders')) return '我已生成提醒，正在写入。';
             return raw;
         }
@@ -17825,7 +18077,28 @@
             return { action: 'create_tasks', tasks };
         }
 
+        function collectAiNotebookCatalog(limit = 30) {
+            const items = [];
+            ['2026', '2025'].forEach(year => {
+                const state = fullState[year];
+                Object.values(state?.notebookEntries || {}).forEach(entry => {
+                    const title = (entry.title || '未命名笔记').trim();
+                    const subject = getSubjectNameByType(entry.subjectType) || '未分类';
+                    const updated = entry.updatedAt || entry.createdAt || '';
+                    items.push({ title, subject, updated });
+                });
+            });
+            return items
+                .sort((a, b) => new Date(b.updated || 0) - new Date(a.updated || 0))
+                .slice(0, limit);
+        }
+
         function buildAiSystemPrompt(ctx) {
+            const notebookCatalog = collectAiNotebookCatalog(30);
+            const recentTasks = [
+                ...(ctx.today?.tasks || []).map(t => ({ date: formatDateStampFromDate(ctx.todayDate), text: t.text, done: !!t.done })),
+                ...(ctx.upcoming || []).slice(0, 20).map(t => ({ date: t.dateLabel || t.dateKey, text: t.text, done: !!t.done }))
+            ];
             return `你是一个专属备考学习伙伴，服务于一位正在备考研究生的学生。
 
 ## 你的角色
@@ -17848,6 +18121,18 @@
 上次对话摘要：${sanitizeAiPromptText(ctx.lastSummary || '暂无', 500)}
 </progress>
 
+<calendar_tasks>
+${recentTasks.length
+    ? recentTasks.map((t, i) => `${i + 1}. [${t.done ? '已完成' : '未完成'}] ${sanitizeAiPromptText(t.date, 30)} | ${sanitizeAiPromptText(t.text, 120)}`).join('\n')
+    : '近期暂无日历任务'}
+</calendar_tasks>
+
+<notebook_catalog>
+${notebookCatalog.length
+    ? notebookCatalog.map((n, i) => `${i + 1}. ${sanitizeAiPromptText(n.title, 80)} [${sanitizeAiPromptText(n.subject, 30)}]`).join('\n')
+    : '多维笔记本暂无笔记'}
+</notebook_catalog>
+
 <relevant_notes>
 ${(ctx.relevantNotes || []).length
     ? ctx.relevantNotes.map((note, idx) => `${idx + 1}. 来源：${sanitizeAiPromptText(note.source, 80)}；日期：${sanitizeAiPromptText(note.dateLabel || '无日期', 80)}；科目：${sanitizeAiPromptText(note.subject || '未分类', 80)}；标题：${sanitizeAiPromptText(note.title || '无标题', 120)}；片段：${sanitizeAiPromptText(note.snippet, 260)}`).join('\n')
@@ -17855,13 +18140,15 @@ ${(ctx.relevantNotes || []).length
 </relevant_notes>
 
 回答规则：
-- 如果 relevant_notes 有内容，优先结合这些笔记片段回答，并说明哪些判断来自笔记。
+- 你可以查看 <notebook_catalog> 了解用户多维笔记本里有哪些笔记，并优先结合 <relevant_notes> 的笔记片段回答。
 - 如果笔记没有覆盖问题，不要假装笔记里有；可以说“我没在你的笔记里找到这一点”，再给通用解释。
 - 用户问知识点或题目时，先用笔记片段对齐他的已有理解，再补充解释。
 
-当需要为用户生成日历任务时，输出 action=create_tasks 的 JSON，字段为 date、title、subject、duration、period、priority。
-生成任务日期规则：今天/本周任务必须从 ${formatDateStampFromDate(ctx.todayDate)} 开始，不允许写入今天之前的日期；如果需要连续多天计划，按 ${formatDateStampFromDate(ctx.todayDate)}、后续日期依次排。
-当需要设置提醒时，输出 action=create_reminders 的 JSON，字段为 datetime、title、message、requiresInput。`;
+日历任务操作（支持增删改查，输出对应 \`\`\`json 代码块即可自动执行）：
+1. 新增任务：{"action":"create_tasks","tasks":[{"date":"YYYY-MM-DD","title":"任务名","subject":"科目","duration":45,"period":"morning/afternoon/evening","priority":"high/medium/low"}]}（日期必须从 ${formatDateStampFromDate(ctx.todayDate)} 开始，不能写入过去日期）。
+2. 修改/改期/打卡任务：{"action":"update_tasks","tasks":[{"date":"YYYY-MM-DD","match":"原标题关键词","title":"新标题(可选)","newDate":"YYYY-MM-DD(可选)","subject":"新科目(可选)","period":"morning/afternoon/evening(可选)","done":true}]}。
+3. 删除任务：{"action":"delete_tasks","tasks":[{"date":"YYYY-MM-DD","match":"任务标题关键词"}]}（若删除某天全部任务，可设 "match":"*"）。
+4. 设置提醒：{"action":"create_reminders","reminders":[{"datetime":"YYYY-MM-DDTHH:mm","title":"提醒标题","message":"提醒内容","requiresInput":false}]}。`;
         }
 
         window.buildAiPromptPayload = (userMessage = '', ctxOverride = null) => {
@@ -18249,7 +18536,7 @@ ${(ctx.relevantNotes || []).length
 
         function normalizeAiAction(action) {
             if (!action || typeof action !== 'object') return null;
-            if (action.action === 'create_tasks' && Array.isArray(action.tasks)) return action;
+            if (['create_tasks', 'update_tasks', 'delete_tasks'].includes(action.action) && Array.isArray(action.tasks)) return action;
             if (action.action === 'create_reminders' && Array.isArray(action.reminders)) return action;
             return null;
         }
@@ -18393,17 +18680,117 @@ ${(ctx.relevantNotes || []).length
             return actions;
         }
 
+        function findAiTaskTargets(dateKey, matchText) {
+            const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+            const needle = norm(matchText);
+            const allKeys = dateKey
+                ? [dateKey]
+                : Object.keys(currentState?.customTasks || {});
+            const found = [];
+            allKeys.forEach(k => {
+                const st = getStateByDateKey(k);
+                const list = st?.customTasks?.[k] || [];
+                list.forEach((task, idx) => {
+                    if (needle === '*' || !needle || norm(task.text).includes(needle)) {
+                        found.push({ state: st, dateKey: k, task, idx });
+                    }
+                });
+            });
+            return found;
+        }
+
+        function applyAiUpdateTaskAction(action) {
+            let updated = 0;
+            (action?.tasks || []).forEach(spec => {
+                const dateObj = spec?.date ? parseLocalDateStamp(spec.date) : null;
+                const dateKey = dateObj ? dateToStudyKey(dateObj) : '';
+                const matchText = String(spec?.match || spec?.oldTitle || spec?.title || '').trim();
+                if (!matchText && !dateKey) return;
+                const hits = findAiTaskTargets(dateKey, matchText);
+                const target = hits[0];
+                if (!target) return;
+                const { state: st, dateKey: fromKey, task } = target;
+                if (spec.title && spec.title !== spec.match) {
+                    const pLabel = periodLabel(spec.period) || (spec.period && ['上午', '下午', '晚上'].includes(spec.period) ? spec.period : '');
+                    task.text = pLabel && !spec.title.startsWith(`[${pLabel}]`) ? `[${pLabel}] ${spec.title}` : spec.title;
+                }
+                if (spec.subject) {
+                    task.type = resolveSubjectType(spec.subject);
+                }
+                if (typeof spec.done === 'boolean') {
+                    const doneIdx = st.done.indexOf(task.id);
+                    if (spec.done && doneIdx === -1) st.done.push(task.id);
+                    if (!spec.done && doneIdx > -1) st.done.splice(doneIdx, 1);
+                }
+                if (spec.newDate) {
+                    const nextDateObj = parseLocalDateStamp(spec.newDate);
+                    const nextKey = nextDateObj ? dateToStudyKey(nextDateObj) : '';
+                    if (nextKey && nextKey !== fromKey) {
+                        const fromList = st.customTasks[fromKey] || [];
+                        const pos = fromList.findIndex(t => t.id === task.id);
+                        if (pos > -1) fromList.splice(pos, 1);
+                        const nextState = getStateByDateKey(nextKey);
+                        if (nextState) {
+                            if (!nextState.customTasks[nextKey]) nextState.customTasks[nextKey] = [];
+                            nextState.customTasks[nextKey].push(task);
+                        }
+                    }
+                }
+                updated++;
+            });
+            if (updated) {
+                if (CURRENT_YEAR === 2025) render2025(); else render2026(currentMonth2026);
+                refresh();
+            }
+            return { updated };
+        }
+
+        function applyAiDeleteTaskAction(action) {
+            let deleted = 0;
+            (action?.tasks || []).forEach(spec => {
+                const dateObj = spec?.date ? parseLocalDateStamp(spec.date) : null;
+                const dateKey = dateObj ? dateToStudyKey(dateObj) : '';
+                const matchText = String(spec?.match || spec?.title || '').trim();
+                if (!matchText && !dateKey) return;
+                const hits = findAiTaskTargets(dateKey, matchText);
+                const toDelete = matchText === '*' ? hits : hits.slice(0, 1);
+                toDelete.forEach(({ state: st, dateKey: k, task }) => {
+                    const list = st.customTasks[k] || [];
+                    const pos = list.findIndex(t => t.id === task.id);
+                    if (pos > -1) {
+                        list.splice(pos, 1);
+                        const doneIdx = st.done.indexOf(task.id);
+                        if (doneIdx > -1) st.done.splice(doneIdx, 1);
+                        deleted++;
+                    }
+                });
+            });
+            if (deleted) {
+                if (CURRENT_YEAR === 2025) render2025(); else render2026(currentMonth2026);
+                refresh();
+            }
+            return { deleted };
+        }
+
         function handleAiActions(text, apiData = null) {
             const actions = [
                 ...extractAiJsonActions(text),
                 ...collectApiActions(apiData)
             ];
-            const result = { added: 0, adjustedDates: 0, addedReminders: 0 };
+            const result = { added: 0, updated: 0, deleted: 0, adjustedDates: 0, addedReminders: 0 };
             actions.forEach(action => {
                 if (action.action === 'create_tasks') {
                     const r = applyAiTaskAction(action);
                     result.added += r.added || 0;
                     result.adjustedDates += r.adjustedDates || 0;
+                }
+                if (action.action === 'update_tasks') {
+                    const r = applyAiUpdateTaskAction(action);
+                    result.updated += r.updated || 0;
+                }
+                if (action.action === 'delete_tasks') {
+                    const r = applyAiDeleteTaskAction(action);
+                    result.deleted += r.deleted || 0;
                 }
                 if (action.action === 'create_reminders') {
                     const r = applyAiReminderAction(action);
@@ -18649,6 +19036,14 @@ ${(ctx.relevantNotes || []).length
                         const dateNote = result.adjustedDates ? `我已把模型返回的过去日期校正到今天起。` : '';
                         addAiMessage('assistant', `已写入 ${result.added} 个日历任务。${dateNote}你可以直接在对应日期勾选、修改或删掉。`);
                         showToast(`AI 已写入 ${result.added} 个任务`);
+                    }
+                    if (result?.updated) {
+                        addAiMessage('assistant', `已更新 ${result.updated} 个日历任务。`);
+                        showToast(`AI 已更新 ${result.updated} 个任务`);
+                    }
+                    if (result?.deleted) {
+                        addAiMessage('assistant', `已删除 ${result.deleted} 个日历任务。`);
+                        showToast(`AI 已删除 ${result.deleted} 个任务`);
                     }
                     if (result?.addedReminders) {
                         addAiMessage('assistant', `已创建 ${result.addedReminders} 条提醒。到点会弹出，需要你手动关闭。`);
