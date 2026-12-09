@@ -526,3 +526,23 @@ test('parseImportedMarkdownFile extracts title from frontmatter, filename, or H1
     assert.equal(fromH1.title, '英语图表作文模板');
     assert.equal(fromH1.markdown, '# 英语图表作文模板\n第一段');
 });
+
+test('AI API error parser unpacks object errors and local LLM endpoints resolve to /v1/chat/completions', () => {
+    const c = vm.createContext({ URL });
+    for (const marker of [
+        'function isLocalAiEndpoint(',
+        'function resolveAiRequestEndpoint(',
+        'function extractAiApiErrorDetail('
+    ]) vm.runInContext(source(marker), c);
+
+    assert.equal(
+        c.extractAiApiErrorDetail({ error: { message: 'Model Not Exist', type: 'invalid_request_error' } }),
+        'Model Not Exist'
+    );
+    assert.equal(c.isLocalAiEndpoint('http://127.0.0.1:11434/v1'), true);
+    assert.equal(c.isLocalAiEndpoint('http://localhost:1234'), true);
+    assert.equal(c.isLocalAiEndpoint('https://api.deepseek.com'), false);
+    assert.equal(c.resolveAiRequestEndpoint('http://127.0.0.1:11434'), 'http://127.0.0.1:11434/v1/chat/completions');
+    assert.equal(c.resolveAiRequestEndpoint('http://127.0.0.1:11434/v1'), 'http://127.0.0.1:11434/v1/chat/completions');
+    assert.equal(c.resolveAiRequestEndpoint('https://api.deepseek.com'), 'https://api.deepseek.com/chat/completions');
+});

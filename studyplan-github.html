@@ -8873,6 +8873,94 @@
             line-height: 1.5;
         }
 
+        .ai-preset-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .ai-preset-chip {
+            height: 28px !important;
+            min-height: 28px !important;
+            padding: 0 10px !important;
+            border-radius: 999px !important;
+            border: 1px solid var(--border, #e2e8f0) !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #334155) !important;
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .ai-preset-chip:hover {
+            border-color: var(--accent, #006fee) !important;
+            color: var(--accent, #006fee) !important;
+            background: var(--accent-soft, #e6f1fe) !important;
+        }
+
+        .ai-api-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .ai-api-row .ai-profile-input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .ai-detect-btn {
+            height: 36px !important;
+            min-height: 36px !important;
+            padding: 0 11px !important;
+            border-radius: 10px !important;
+            border: 1px solid var(--border, #e2e8f0) !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #1e293b) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            white-space: nowrap;
+            cursor: pointer;
+            flex: 0 0 auto;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .ai-detect-btn:hover {
+            border-color: var(--accent, #006fee) !important;
+            color: var(--accent, #006fee) !important;
+            background: var(--accent-soft, #e6f1fe) !important;
+        }
+
+        .ai-local-models-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .ai-local-models-row[hidden] {
+            display: none !important;
+        }
+
+        .ai-local-model-chip {
+            height: 26px !important;
+            min-height: 26px !important;
+            padding: 0 9px !important;
+            border-radius: 999px !important;
+            border: 1px solid color-mix(in srgb, var(--accent, #006fee) 28%, transparent) !important;
+            background: var(--accent-soft, #e6f1fe) !important;
+            color: var(--accent, #006fee) !important;
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            cursor: pointer;
+        }
+
+        .ai-local-model-chip:hover {
+            filter: brightness(0.95);
+        }
+
         body.hero-ui .ai-profile-save-btn,
         body.hero-ui.dark-mode .ai-profile-save-btn {
             min-height: 46px;
@@ -9529,27 +9617,38 @@
             </div>
             <div class="ai-profile-section mt-3">
                 <div class="ai-profile-section-title">模型连接</div>
+                <div class="ai-preset-row" role="group" aria-label="快速切换模型接口预设">
+                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('deepseek')">DeepSeek</button>
+                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('ollama')">Ollama 本地</button>
+                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('lmstudio')">LM Studio</button>
+                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('local')">本地 OpenAI</button>
+                </div>
                 <div class="ai-profile-grid">
                     <label class="ai-profile-field-wide">
                         <span class="ai-profile-label">AI 接口地址</span>
-                        <input id="ai-profile-api" type="url" class="ai-profile-input"
-                            placeholder="https://api.deepseek.com">
+                        <div class="ai-api-row">
+                            <input id="ai-profile-api" type="url" class="ai-profile-input"
+                                placeholder="https://api.deepseek.com 或 http://127.0.0.1:11434/v1">
+                            <button type="button" id="ai-detect-models-btn" class="ai-detect-btn" onclick="fetchLocalAiModels()" title="自动拉取当前接口的可用模型列表">拉取模型</button>
+                        </div>
+                        <div id="ai-local-models-list" class="ai-local-models-row" hidden></div>
+                        <span class="ai-profile-hint">支持 DeepSeek、OpenAI 兼容接口及本地 Ollama / LM Studio / vLLM（本地需开启 CORS，如 Ollama 启动加 OLLAMA_ORIGINS="*"）。</span>
                     </label>
                     <label class="ai-profile-field-wide">
                         <span class="ai-profile-label">AI API Key</span>
                         <input id="ai-profile-key" type="password" class="ai-profile-input" autocomplete="off"
-                            placeholder="输入你自己的 API Key">
-                        <span class="ai-profile-hint">Key 仅保存在当前浏览器，并只发送到上方填写的接口地址。</span>
+                            placeholder="云端 API Key（本地模型可留空）">
+                        <span class="ai-profile-hint">Key 仅保存在当前浏览器，并只发送到上方填写的接口地址；本地模型无需填写。</span>
                     </label>
                     <label>
                         <span class="ai-profile-label">Flash 模型 ID</span>
                         <input id="ai-profile-model-flash" type="text" class="ai-profile-input"
-                            placeholder="deepseek-v4-flash">
+                            placeholder="deepseek-chat">
                     </label>
                     <label>
                         <span class="ai-profile-label">Pro 模型 ID</span>
                         <input id="ai-profile-model-pro" type="text" class="ai-profile-input"
-                            placeholder="deepseek-v4-pro">
+                            placeholder="deepseek-reasoner">
                     </label>
                 </div>
             </div>
@@ -10260,8 +10359,8 @@
             modelPreset: "flash",
             thinkingMode: "disabled",
             models: {
-                flash: "deepseek-v4-flash",
-                pro: "deepseek-v4-pro"
+                flash: "deepseek-chat",
+                pro: "deepseek-reasoner"
             },
             lastApiStatus: {
                 state: "missing",
@@ -10351,8 +10450,8 @@
             if (!['flash', 'pro'].includes(buddy.modelPreset)) buddy.modelPreset = fallback.modelPreset;
             if (!['enabled', 'disabled'].includes(buddy.thinkingMode)) buddy.thinkingMode = fallback.thinkingMode;
             if (!buddy.models || typeof buddy.models !== 'object') buddy.models = {};
-            buddy.models.flash = buddy.models.flash || fallback.models.flash;
-            buddy.models.pro = buddy.models.pro || fallback.models.pro;
+            if (!buddy.models.flash || buddy.models.flash === 'deepseek-v4-flash') buddy.models.flash = fallback.models.flash;
+            if (!buddy.models.pro || buddy.models.pro === 'deepseek-v4-pro') buddy.models.pro = fallback.models.pro;
             if (!buddy.lastApiStatus || typeof buddy.lastApiStatus !== 'object') buddy.lastApiStatus = fallback.lastApiStatus;
 
             const profile = buddy.profile;
@@ -17778,11 +17877,40 @@ ${(ctx.relevantNotes || []).length
                 || '').trim();
         }
 
+        function isLocalAiEndpoint(endpoint) {
+            try {
+                const host = new URL(endpoint).hostname.toLowerCase();
+                return host === 'localhost'
+                    || host === '127.0.0.1'
+                    || host === '::1'
+                    || host === '[::1]'
+                    || host === '0.0.0.0'
+                    || host.endsWith('.local')
+                    || /^192\.168\.\d+\.\d+$/.test(host)
+                    || /^10\.\d+\.\d+\.\d+$/.test(host)
+                    || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host);
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function isSupabaseStudyBuddyEndpoint(endpoint) {
+            try {
+                const url = new URL(endpoint, window.location.href);
+                return /\/functions\/v1\/study-buddy\/?$/i.test(url.pathname);
+            } catch (_) {
+                return false;
+            }
+        }
+
         function resolveAiRequestEndpoint(endpoint) {
             try {
                 const url = new URL(endpoint);
-                if (url.pathname === '/' || url.pathname === '' || url.pathname === '/v1' || url.pathname === '/v1/') {
-                    url.pathname = `${url.pathname.replace(/\/$/, '')}/chat/completions`;
+                const cleanPath = url.pathname.replace(/\/+$/, '');
+                if (cleanPath === '' || cleanPath === '/') {
+                    url.pathname = isLocalAiEndpoint(endpoint) ? '/v1/chat/completions' : '/chat/completions';
+                } else if (cleanPath === '/v1') {
+                    url.pathname = '/v1/chat/completions';
                 }
                 return url.toString();
             } catch (_) {
@@ -17796,6 +17924,27 @@ ${(ctx.relevantNotes || []).length
             } catch (_) {
                 return false;
             }
+        }
+
+        function extractAiApiErrorDetail(errorData) {
+            if (!errorData) return '';
+            if (typeof errorData === 'string') return errorData.trim();
+            if (typeof errorData !== 'object') return String(errorData);
+            const parts = [];
+            const errField = errorData.error;
+            if (typeof errField === 'string' && errField.trim()) {
+                parts.push(errField.trim());
+            } else if (errField && typeof errField === 'object') {
+                const msg = errField.message || errField.detail || errField.code || errField.type;
+                if (msg) parts.push(String(msg));
+                else parts.push(JSON.stringify(errField));
+            }
+            if (errorData.status) parts.push(`上游状态 ${errorData.status}`);
+            const extra = errorData.detail || errorData.message;
+            if (extra && typeof extra === 'string' && !parts.includes(extra.trim())) {
+                parts.push(extra.trim());
+            }
+            return parts.filter(Boolean).join('：');
         }
 
         function getSupabaseProjectRef() {
@@ -17828,16 +17977,11 @@ ${(ctx.relevantNotes || []).length
 
         function buildOpenAiCompatibleRequest(userMessage, ctx) {
             const request = buildAiApiRequest(userMessage, ctx);
-            const payload = {
+            return {
                 model: request.model,
                 messages: request.messages,
                 stream: false
             };
-            if (request.thinking === 'enabled') {
-                payload.thinking = { type: 'enabled' };
-                payload.reasoning_effort = 'high';
-            }
-            return payload;
         }
 
         function buildAiApiRequest(userMessage, ctx = buildAiStudyContext()) {
@@ -17915,12 +18059,13 @@ ${(ctx.relevantNotes || []).length
             }
             const cfg = getAiModelConfig();
             setAiApiStatus('checking', `正在请求 ${cfg.model}`, { model: cfg.model });
+            const useSupabaseBuddyPayload = isSupabaseStudyBuddyEndpoint(endpoint);
             const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: buildAiApiHeaders(endpoint, apiKey),
-                body: JSON.stringify(apiKey
-                    ? buildOpenAiCompatibleRequest(userMessage, ctx)
-                    : buildAiApiRequest(userMessage, ctx)),
+                body: JSON.stringify(useSupabaseBuddyPayload
+                    ? buildAiApiRequest(userMessage, ctx)
+                    : buildOpenAiCompatibleRequest(userMessage, ctx)),
                 signal
             });
             const contentType = response.headers.get('content-type') || '';
@@ -17928,15 +18073,7 @@ ${(ctx.relevantNotes || []).length
                 let detail = '';
                 try {
                     const errorData = contentType.includes('application/json') ? await response.json() : await response.text();
-                    if (typeof errorData === 'string') {
-                        detail = errorData;
-                    } else {
-                        detail = [
-                            errorData.error,
-                            errorData.status ? `上游状态 ${errorData.status}` : '',
-                            errorData.detail || errorData.message
-                        ].filter(Boolean).join('：');
-                    }
+                    detail = extractAiApiErrorDetail(errorData);
                 } catch (_) {}
                 throw new Error(detail ? `AI API ${response.status}：${detail}` : `AI API ${response.status}`);
             }
@@ -18326,6 +18463,109 @@ ${(ctx.relevantNotes || []).length
 
         window.testWechatPush = () => showToast('每日微信提醒已移除');
 
+        window.applyAiEndpointPreset = (preset) => {
+            const apiInput = document.getElementById('ai-profile-api');
+            const keyInput = document.getElementById('ai-profile-key');
+            const flashInput = document.getElementById('ai-profile-model-flash');
+            const proInput = document.getElementById('ai-profile-model-pro');
+            const presets = {
+                deepseek: { api: 'https://api.deepseek.com', flash: 'deepseek-chat', pro: 'deepseek-reasoner', local: false },
+                ollama: { api: 'http://127.0.0.1:11434/v1', flash: 'qwen2.5:7b', pro: 'deepseek-r1:8b', local: true },
+                lmstudio: { api: 'http://127.0.0.1:1234/v1', flash: 'local-model', pro: 'local-model', local: true },
+                local: { api: 'http://127.0.0.1:8000/v1', flash: 'default', pro: 'default', local: true }
+            };
+            const p = presets[preset];
+            if (!p) return;
+            if (apiInput) apiInput.value = p.api;
+            if (flashInput) flashInput.value = p.flash;
+            if (proInput) proInput.value = p.pro;
+            if (p.local && keyInput) keyInput.value = '';
+            showToast(p.local ? `已填入 ${preset.toUpperCase()} 本地地址，可点击「拉取模型」自动识别` : '已填入 DeepSeek 官方配置');
+            if (p.local) window.fetchLocalAiModels();
+        };
+
+        window.pickDetectedLocalModel = (modelId) => {
+            const flashInput = document.getElementById('ai-profile-model-flash');
+            const proInput = document.getElementById('ai-profile-model-pro');
+            if (flashInput) flashInput.value = modelId;
+            if (proInput) proInput.value = modelId;
+            showToast(`已选择模型：${modelId}`);
+        };
+
+        window.fetchLocalAiModels = async () => {
+            const rawEndpoint = getAiApiEndpoint();
+            const listEl = document.getElementById('ai-local-models-list');
+            const btnEl = document.getElementById('ai-detect-models-btn');
+            if (!rawEndpoint) {
+                showToast('请先填写 AI 接口地址');
+                return;
+            }
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '拉取中…';
+            }
+            try {
+                const url = new URL(rawEndpoint);
+                const origin = url.origin;
+                const apiKey = getAiApiKey();
+                const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+                const candidates = [
+                    `${origin}/v1/models`,
+                    `${origin}/api/tags`
+                ];
+                let models = [];
+                let lastErr = '';
+                for (const target of candidates) {
+                    try {
+                        const res = await fetch(target, { method: 'GET', headers });
+                        if (!res.ok) {
+                            lastErr = `HTTP ${res.status}`;
+                            continue;
+                        }
+                        const data = await res.json();
+                        if (Array.isArray(data?.data)) {
+                            models = data.data.map(m => m.id).filter(Boolean);
+                        } else if (Array.isArray(data?.models)) {
+                            models = data.models.map(m => m.name || m.model || m.id).filter(Boolean);
+                        }
+                        if (models.length) break;
+                    } catch (e) {
+                        lastErr = e?.message || String(e);
+                    }
+                }
+                if (!models.length) {
+                    if (listEl) listEl.hidden = true;
+                    const localTip = isLocalAiEndpoint(rawEndpoint)
+                        ? '（请确认本地模型服务已启动并开启 CORS，如 Ollama 设置 OLLAMA_ORIGINS="*"）'
+                        : '';
+                    showToast(`未获取到模型列表${lastErr ? '：' + lastErr : ''}${localTip}`);
+                    return;
+                }
+                const flashInput = document.getElementById('ai-profile-model-flash');
+                const proInput = document.getElementById('ai-profile-model-pro');
+                if (flashInput && (!flashInput.value.trim() || ['deepseek-chat', 'qwen2.5:7b', 'local-model', 'default'].includes(flashInput.value.trim()))) {
+                    flashInput.value = models[0];
+                }
+                if (proInput && (!proInput.value.trim() || ['deepseek-reasoner', 'deepseek-r1:8b', 'local-model', 'default'].includes(proInput.value.trim()))) {
+                    proInput.value = models[Math.min(1, models.length - 1)];
+                }
+                if (listEl) {
+                    listEl.innerHTML = models.slice(0, 12).map(id =>
+                        `<button type="button" class="ai-local-model-chip" onclick="pickDetectedLocalModel('${escapeHtml(id)}')">${escapeHtml(id)}</button>`
+                    ).join('');
+                    listEl.hidden = false;
+                }
+                showToast(`✅ 检测到 ${models.length} 个模型：${models[0]}`);
+            } catch (err) {
+                showToast(`拉取模型失败：${err?.message || err}`);
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = '拉取模型';
+                }
+            }
+        };
+
         window.testAiConnection = async () => {
             if (aiSending) return;
             const endpoint = getAiApiEndpoint();
@@ -18347,7 +18587,13 @@ ${(ctx.relevantNotes || []).length
             } catch (err) {
                 console.error('AI 连接测试失败:', err);
                 setAiApiStatus('failed', err.message || String(err));
-                addAiMessage('assistant', `连接测试失败：${err.message || err}\n\n如果你已经在 Supabase 填了 DEEPSEEK_API_KEY，还要确认 study-buddy Edge Function 已经部署。`);
+                let hint = '请检查接口地址、API Key 和模型 ID（DeepSeek 官方常用模型为 deepseek-chat / deepseek-reasoner）。';
+                if (isLocalAiEndpoint(endpoint)) {
+                    hint = '本地模型排查：\n1. 确认 Ollama / LM Studio 服务已启动；\n2. 开启跨域 CORS（例如 Ollama 启动前设置 OLLAMA_ORIGINS="*"，LM Studio 在 Server 设置里打开 CORS）；\n3. 点击「拉取模型」确认模型 ID 填写准确。';
+                } else if (isSupabaseStudyBuddyEndpoint(endpoint)) {
+                    hint = '如果你已经在 Supabase 填了 DEEPSEEK_API_KEY，还要确认 study-buddy Edge Function 已经部署。';
+                }
+                addAiMessage('assistant', `连接测试失败：${err.message || err}\n\n${hint}`);
                 showToast('AI 连接测试失败');
             } finally {
                 aiSending = false;
