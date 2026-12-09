@@ -18781,7 +18781,7 @@ ${(ctx.relevantNotes || []).length
         function applyAiUpdateTaskAction(action) {
             let updated = 0;
             (action?.tasks || []).forEach(spec => {
-                const dateObj = spec?.date ? parseLocalDateStamp(spec.date) : null;
+                const dateObj = spec?.date ? parseDateStamp(spec.date) : null;
                 const dateKey = dateObj ? dateToStudyKey(dateObj) : '';
                 const matchText = String(spec?.match || spec?.oldTitle || spec?.title || '').trim();
                 if (!matchText && !dateKey) return;
@@ -18794,7 +18794,7 @@ ${(ctx.relevantNotes || []).length
                     task.text = pLabel && !spec.title.startsWith(`[${pLabel}]`) ? `[${pLabel}] ${spec.title}` : spec.title;
                 }
                 if (spec.subject) {
-                    task.type = resolveSubjectType(spec.subject);
+                    task.type = guessSubjectTypeFromTask(spec);
                 }
                 if (typeof spec.done === 'boolean') {
                     const doneIdx = st.done.indexOf(task.id);
@@ -18802,7 +18802,7 @@ ${(ctx.relevantNotes || []).length
                     if (!spec.done && doneIdx > -1) st.done.splice(doneIdx, 1);
                 }
                 if (spec.newDate) {
-                    const nextDateObj = parseLocalDateStamp(spec.newDate);
+                    const nextDateObj = parseDateStamp(spec.newDate);
                     const nextKey = nextDateObj ? dateToStudyKey(nextDateObj) : '';
                     if (nextKey && nextKey !== fromKey) {
                         const fromList = st.customTasks[fromKey] || [];
@@ -18827,7 +18827,7 @@ ${(ctx.relevantNotes || []).length
         function applyAiDeleteTaskAction(action) {
             let deleted = 0;
             (action?.tasks || []).forEach(spec => {
-                const dateObj = spec?.date ? parseLocalDateStamp(spec.date) : null;
+                const dateObj = spec?.date ? parseDateStamp(spec.date) : null;
                 const dateKey = dateObj ? dateToStudyKey(dateObj) : '';
                 const matchText = String(spec?.match || spec?.title || '').trim();
                 if (!matchText && !dateKey) return;
