@@ -749,10 +749,31 @@
                 border-top: 1px solid var(--border, #e4e4e7);
                 flex-shrink: 0;
             }
+            .ep-dock-center {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                padding: 2px 4px;
+            }
+            .ep-dock-center::-webkit-scrollbar {
+                display: none;
+            }
+            @media (max-width: 1120px) {
+                .ep-dock-center {
+                    justify-content: flex-start;
+                }
+            }
             .ep-page-nav {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: 6px;
+                flex-shrink: 0;
             }
             .ep-page-indicator {
                 font-size: 13px;
@@ -850,29 +871,6 @@
 
                 <!-- Viewer View -->
                 <div id="ep-viewer-view" class="ep-viewer" hidden>
-                    <div class="ep-ink-bar">
-                        <div class="ep-segment" id="ep-tool-seg" role="group" aria-label="批注工具">
-                            <button type="button" class="ep-seg-btn active" data-tool="browse" title="浏览滚动"><i class="fas fa-hand-paper"></i><span>浏览</span></button>
-                            <button type="button" class="ep-seg-btn" data-tool="pen" title="画笔批改"><i class="fas fa-pen"></i><span>画笔</span></button>
-                            <button type="button" class="ep-seg-btn" data-tool="highlighter" title="荧光笔"><i class="fas fa-highlighter"></i><span>荧光</span></button>
-                            <button type="button" class="ep-seg-btn" data-tool="eraser" title="橡皮擦"><i class="fas fa-eraser"></i><span>擦除</span></button>
-                        </div>
-                        <span class="ep-divider"></span>
-                        <div id="ep-color-row" style="display:inline-flex;align-items:center;gap:6px;">
-                            ${INK_COLORS.map((c, i) => `<button type="button" class="ep-color-dot${i === 0 ? ' active' : ''}" data-color="${c.hex}" title="${c.label}" style="background:${c.hex} !important;"></button>`).join('')}
-                        </div>
-                        <span class="ep-divider"></span>
-                        <div class="ep-segment" id="ep-width-seg" role="group" aria-label="笔触粗细">
-                            ${STROKE_WIDTHS.map((w, i) => `<button type="button" class="ep-seg-btn${i === 1 ? ' active' : ''}" data-width="${w.factor}">${w.label}</button>`).join('')}
-                        </div>
-                        <span class="ep-divider"></span>
-                        <button type="button" id="ep-pencil-only-btn" class="ep-icon-btn" title="开启后仅响应 Apple Pencil 书写，手指始终用于滚动">
-                            <i class="fas fa-pencil-alt"></i><span class="ep-hide-sm">仅 Pencil</span>
-                        </button>
-                        <button type="button" id="ep-undo-btn" class="ep-icon-btn" title="撤销一笔"><i class="fas fa-undo"></i></button>
-                        <button type="button" id="ep-redo-btn" class="ep-icon-btn" title="重做一笔"><i class="fas fa-redo"></i></button>
-                        <button type="button" id="ep-clear-page-btn" class="ep-icon-btn danger" title="清空当前页笔迹"><i class="fas fa-trash-alt"></i></button>
-                    </div>
                     <div id="ep-stage" class="ep-stage">
                         <div id="ep-spread" class="ep-spread"></div>
                     </div>
@@ -881,6 +879,29 @@
                             <button type="button" id="ep-prev-btn" class="ep-icon-btn" title="上一页"><i class="fas fa-chevron-left"></i></button>
                             <span id="ep-page-indicator" class="ep-page-indicator">1 / 1</span>
                             <button type="button" id="ep-next-btn" class="ep-icon-btn" title="下一页"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                        <div class="ep-dock-center">
+                            <div class="ep-segment" id="ep-tool-seg" role="group" aria-label="批注工具">
+                                <button type="button" class="ep-seg-btn active" data-tool="browse" title="浏览滚动"><i class="fas fa-hand-paper"></i><span>浏览</span></button>
+                                <button type="button" class="ep-seg-btn" data-tool="pen" title="画笔批改"><i class="fas fa-pen"></i><span>画笔</span></button>
+                                <button type="button" class="ep-seg-btn" data-tool="highlighter" title="荧光笔"><i class="fas fa-highlighter"></i><span>荧光</span></button>
+                                <button type="button" class="ep-seg-btn" data-tool="eraser" title="橡皮擦"><i class="fas fa-eraser"></i><span>擦除</span></button>
+                            </div>
+                            <span class="ep-divider"></span>
+                            <div id="ep-color-row" style="display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;">
+                                ${INK_COLORS.map((c, i) => `<button type="button" class="ep-color-dot${i === 0 ? ' active' : ''}" data-color="${c.hex}" title="${c.label}" style="background:${c.hex} !important;"></button>`).join('')}
+                            </div>
+                            <span class="ep-divider"></span>
+                            <div class="ep-segment" id="ep-width-seg" role="group" aria-label="笔触粗细">
+                                ${STROKE_WIDTHS.map((w, i) => `<button type="button" class="ep-seg-btn${i === 1 ? ' active' : ''}" data-width="${w.factor}">${w.label}</button>`).join('')}
+                            </div>
+                            <span class="ep-divider"></span>
+                            <button type="button" id="ep-pencil-only-btn" class="ep-icon-btn" title="开启后仅响应 Apple Pencil 书写，手指始终用于滚动">
+                                <i class="fas fa-pencil-alt"></i><span class="ep-hide-sm">仅 Pencil</span>
+                            </button>
+                            <button type="button" id="ep-undo-btn" class="ep-icon-btn" title="撤销一笔"><i class="fas fa-undo"></i></button>
+                            <button type="button" id="ep-redo-btn" class="ep-icon-btn" title="重做一笔"><i class="fas fa-redo"></i></button>
+                            <button type="button" id="ep-clear-page-btn" class="ep-icon-btn danger" title="清空当前页笔迹"><i class="fas fa-trash-alt"></i></button>
                         </div>
                         <div class="ep-page-nav">
                             <button type="button" id="ep-zoom-out-btn" class="ep-icon-btn" title="缩小"><i class="fas fa-minus"></i></button>
