@@ -11848,12 +11848,14 @@
                     ? (baseState ? StudyCloudData.merge(baseState, payload, remote.state) : mergeStates(payload, remote.state))
                     : payload;
                 if (merged.settings?.aiBuddy?.push) merged.settings.aiBuddy.push.enabled = false;
+                if (merged.settings && 'examPaperCloud' in merged.settings) delete merged.settings.examPaperCloud;
                 const revision = crypto.randomUUID();
                 const { data, error } = await supabaseClient.rpc('study_cloud_patch', {
                     p_id: recordId, p_state: merged,
                     p_expected_revision: remote.revision, p_revision: revision
                 });
                 if (error) {
+                    console.warn('study_cloud_patch 失败:', error.code, error.message, error.details, error.hint);
                     if (error.code === 'PGRST202' || error.code === '42883') {
                         throw new Error('云端保存接口尚未安装，请先执行 20261009000000_study_cloud_patch.sql；本地编辑仍保留');
                     }
@@ -12009,6 +12011,10 @@
                 ensureCloudDebug().lastErr = '待同步数据无法解析，请先导出本地备份';
                 updateStatus('offline');
                 return;
+            }
+            if (pendingPayload?.settings && 'examPaperCloud' in pendingPayload.settings) {
+                delete pendingPayload.settings.examPaperCloud;
+                pendingJson = JSON.stringify(pendingPayload);
             }
             await queueCloudSync(pendingPayload, pendingJson, pendingId);
         }
