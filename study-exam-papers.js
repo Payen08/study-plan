@@ -75,77 +75,7 @@
         return state.mammothPromise;
     }
 
-    function compactStrokesMap(strokesByPage) {
-        const pages = {};
-        strokesByPage.forEach((strokes, pageNum) => {
-            if (!Array.isArray(strokes) || !strokes.length) return;
-            pages[String(pageNum)] = strokes.map(s => {
-                const flatPts = [];
-                (s.points || []).forEach(p => {
-                    flatPts.push(Math.round((Number(p.x) || 0) * 10000), Math.round((Number(p.y) || 0) * 10000));
-                });
-                return {
-                    t: s.tool === 'highlighter' ? 'h' : 'p',
-                    c: s.color || '#ef4444',
-                    w: Math.round((Number(s.widthFactor) || 0.0045) * 10000),
-                    pts: flatPts
-                };
-            });
-        });
-        return pages;
-    }
-
-    function expandCloudStrokes(pagesObj) {
-        const map = new Map();
-        if (!pagesObj || typeof pagesObj !== 'object') return map;
-        Object.entries(pagesObj).forEach(([pageStr, list]) => {
-            const pageNum = Number(pageStr);
-            if (!Number.isFinite(pageNum) || !Array.isArray(list)) return;
-            const strokes = list.map(item => {
-                const flat = Array.isArray(item.pts) ? item.pts : [];
-                const points = [];
-                for (let i = 0; i + 1 < flat.length; i += 2) {
-                    points.push({ x: flat[i] / 10000, y: flat[i + 1] / 10000, p: 0.5 });
-                }
-                return {
-                    tool: item.t === 'h' ? 'highlighter' : 'pen',
-                    color: item.c || '#ef4444',
-                    widthFactor: (Number(item.w) || 45) / 10000,
-                    points
-                };
-            }).filter(s => s.points.length > 0);
-            if (strokes.length) map.set(pageNum, strokes);
-        });
-        return map;
-    }
-
-    function readCloudExamPapers() {
-        try {
-            return window.StudyExamCloudBridge?.read?.() || {};
-        } catch (_) {
-            return {};
-        }
-    }
-
-    function scheduleCloudStrokeSync(paper) {
-        if (!paper || !window.StudyExamCloudBridge?.write) return;
-        const paperKey = paper.paperKey || normalizePaperKey(paper.title);
-        clearTimeout(state.cloudSyncTimer);
-        state.cloudSyncTimer = setTimeout(() => {
-            const pages = compactStrokesMap(state.strokesByPage);
-            const strokeCount = Object.values(pages).reduce((s, arr) => s + arr.length, 0);
-            window.StudyExamCloudBridge.write(paperKey, {
-                paperKey,
-                title: paper.title || '未命名试卷',
-                subjectType: paper.subjectType || 'cat-4',
-                lastPage: state.currentPage || 1,
-                viewMode: state.viewMode || 'single',
-                strokeCount,
-                pages,
-                updatedAt: new Date().toISOString()
-            });
-        }, 450);
-    }
+    // Exam papers and ink strokes are stored 100% locally in IndexedDB.
 
     // ---------- IndexedDB ----------
     function openDb() {
@@ -1082,38 +1012,26 @@
             if (q && !`${p.title} ${subjectName(p.subjectType)}`.toLowerCase().includes(q)) return false;
             return true;
         });
-        const cloudMap = readCloudExamPapers();
-        const localKeys = new Set(state.papers.map(p => p.paperKey || normalizePaperKey(p.title)));
-        const cloudOnlyList = Object.values(cloudMap).filter(rec => {
-            if (!rec || !rec.paperKey || localKeys.has(rec.paperKey)) return false;
-            if (state.subjectFilter !== 'all' && rec.subjectType !== state.subjectFilter) return false;
-            if (q && !`${rec.title} ${subjectName(rec.subjectType)}`.toLowerCase().includes(q)) return false;
-            return true;
-        });
-
         if (badge && state.step === 'library') {
             const totalBytes = list.reduce((s, p) => s + (Number(p.size) || 0), 0);
             badge.textContent = list.length
-                ? `${list.length} 份本地 PDF (${formatFileSize(totalBytes)}) · 笔迹云同步`
-                : (cloudOnlyList.length ? `${cloudOnlyList.length} 份云端笔迹待关联` : 'PDF 仅存本地 · 笔迹云同步');
+                ? `${list.length} 份本地试卷 (${formatFileSize(totalBytes)})`
+                : '仅存本机 · 不占云端流量';
         }
-        if (!list.length && !cloudOnlyList.length) {
+        if (!list.length) {
             grid.innerHTML = '';
             const empty = document.createElement('div');
             empty.className = 'ep-empty';
             empty.style.gridColumn = '1 / -1';
             empty.innerHTML = `
                 <i class="fas fa-file-pdf" style="font-size:32px;color:#ef4444;opacity:0.75;"></i>
-                <div style="font-size:15px;font-weight:700;color:var(--foreground,#11181c);">还没有上传 PDF 试卷</div>
-                <div style="font-size:12.5px;">从 iCloud / 本机选择 PDF 试卷（PDF 只存本地，手写笔迹自动同步到云端），支持 iPad Apple Pencil 与单/双页切换</div>
+                <div style="font-size:15px;font-weight:700;color:var(--foreground,#11181c);">还没有上传 PDF / Word 试卷</div>
+                <div style="font-size:12.5px;">试卷与手写笔迹均仅保存在本机浏览器，支持 iPad Apple Pencil 批改与单/双页切换</div>
             `;
             grid.appendChild(empty);
             return;
         }
         const localHtml = list.map(p => {
-            const pKey = p.paperKey || normalizePaperKey(p.title);
-            const cloudRec = cloudMap[pKey];
-            const cloudHint = cloudRec?.strokeCount ? ` · ☁️ ${cloudRec.strokeCount} 笔` : '';
             const isDocx = p.fileKind === 'docx';
             const iconStyle = isDocx ? 'background:rgba(37,99,235,0.12);color:#2563eb;' : '';
             const iconCls = isDocx ? 'fa-file-word' : 'fa-file-pdf';
@@ -1128,34 +1046,13 @@
                 <div class="ep-card-title">${esc(p.title)}</div>
                 <div class="ep-card-meta">
                     <span class="ep-badge">${esc(subjectName(p.subjectType))}</span>
-                    <span>${isDocx ? 'Word · ' : (p.pageCount ? `${p.pageCount} 页 · ` : '')}${formatFileSize(p.size)}${cloudHint}</span>
+                    <span>${isDocx ? 'Word · ' : (p.pageCount ? `${p.pageCount} 页 · ` : '')}${formatFileSize(p.size)}</span>
                 </div>
             </div>`;
         }).join('');
-        const cloudHtml = cloudOnlyList.map(rec => `
-            <div class="ep-card ep-cloud-card" data-cloud-key="${esc(rec.paperKey)}">
-                <div class="ep-card-top">
-                    <span class="ep-pdf-icon" style="background:rgba(0,111,238,0.12);color:#006fee;"><i class="fas fa-cloud-download-alt"></i></span>
-                    <span class="ep-badge">☁️ ${rec.strokeCount || 0} 笔迹</span>
-                </div>
-                <div class="ep-card-title">${esc(rec.title)}</div>
-                <div class="ep-card-meta">
-                    <span class="ep-badge">${esc(subjectName(rec.subjectType))}</span>
-                    <span>点击关联 iCloud 本地 PDF</span>
-                </div>
-            </div>
-        `).join('');
-        grid.innerHTML = localHtml + cloudHtml;
+        grid.innerHTML = localHtml;
         grid.querySelectorAll('.ep-card').forEach(card => {
             card.addEventListener('click', (e) => {
-                if (card.dataset.cloudKey) {
-                    state.relinkTargetKey = card.dataset.cloudKey;
-                    const inp = document.getElementById('ep-file-input');
-                    inp.value = '';
-                    inp.click();
-                    toast(`请从 iCloud / 本机选择「${card.querySelector('.ep-card-title')?.textContent || ''}」的 PDF`);
-                    return;
-                }
                 const delBtn = e.target.closest('[data-del-id]');
                 if (delBtn) {
                     e.stopPropagation();
@@ -1227,17 +1124,16 @@
                     updatedExisting = true;
                 } else {
                     const id = `paper-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-                    const cloudRec = readCloudExamPapers()[paperKey];
                     await dbPut('papers', {
                         id,
                         paperKey,
                         fileKind,
-                        title: cloudRec?.title || fileTitle,
-                        subjectType: cloudRec?.subjectType || subjectType,
+                        title: fileTitle,
+                        subjectType,
                         size: file.size || blob.size,
                         pageCount,
-                        lastPage: cloudRec?.lastPage || 1,
-                        viewMode: cloudRec?.viewMode || 'single',
+                        lastPage: 1,
+                        viewMode: 'single',
                         blob,
                         createdAt: now,
                         updatedAt: now
@@ -1306,9 +1202,8 @@
         state.activePaper = paper;
         const paperKey = paper.paperKey || normalizePaperKey(paper.title);
         paper.paperKey = paperKey;
-        const cloudRec = readCloudExamPapers()[paperKey] || null;
-        state.currentPage = Math.max(1, Number(paper.lastPage || cloudRec?.lastPage) || 1);
-        state.viewMode = (paper.viewMode || cloudRec?.viewMode) === 'double' ? 'double' : 'single';
+        state.currentPage = Math.max(1, Number(paper.lastPage) || 1);
+        state.viewMode = paper.viewMode === 'double' ? 'double' : 'single';
         state.zoom = 1.0;
         state.strokesByPage.clear();
         state.redoByPage.clear();
@@ -1331,25 +1226,11 @@
 
         try {
             const strokeRows = await dbGetPaperStrokes(paper.id);
-            let localLatestAt = 0;
             strokeRows.forEach(row => {
                 if (Array.isArray(row.strokes) && row.strokes.length) {
                     state.strokesByPage.set(row.pageNum, row.strokes);
-                    const ts = new Date(row.updatedAt || 0).getTime();
-                    if (ts > localLatestAt) localLatestAt = ts;
                 }
             });
-            // Merge cloud strokes if cloud record is newer or local has no strokes yet
-            if (cloudRec?.pages) {
-                const cloudTs = new Date(cloudRec.updatedAt || 0).getTime();
-                const cloudPages = expandCloudStrokes(cloudRec.pages);
-                if (!state.strokesByPage.size || cloudTs > localLatestAt) {
-                    cloudPages.forEach((strokes, pageNum) => {
-                        state.strokesByPage.set(pageNum, strokes);
-                    });
-                    if (cloudPages.size) toast('☁️ 已从云端恢复手写笔迹');
-                }
-            }
             if (isDocx) {
                 const mammoth = await ensureMammothJs();
                 const buf = paper.blob ? await paper.blob.arrayBuffer() : paper.data;
@@ -1581,7 +1462,6 @@
             strokes,
             updatedAt: new Date().toISOString()
         }).catch(() => {});
-        scheduleCloudStrokeSync(state.activePaper);
     }
 
     function drawSingleStroke(ctx, stroke, w, h) {

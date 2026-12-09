@@ -12034,6 +12034,9 @@
         }
 
         async function save() {
+            if (fullState?.settings && 'examPaperCloud' in fullState.settings) {
+                delete fullState.settings.examPaperCloud;
+            }
             localStateRevision++;
             updateProgress();
             // 数据完整性检查
@@ -19909,25 +19912,12 @@ ${(ctx.relevantNotes || []).length
         setInterval(() => {
             if (!document.hidden && isCloud) refreshCloudIfSafe();
         }, 30000);
-    </script>
-    <script>
-        window.StudyExamCloudBridge = {
-            read: () => (fullState.settings?.examPaperCloud && typeof fullState.settings.examPaperCloud === 'object')
-                ? fullState.settings.examPaperCloud : {},
-            write: (paperKey, record) => {
-                if (!paperKey) return;
-                if (!fullState.settings) fullState.settings = {};
-                if (!fullState.settings.examPaperCloud || typeof fullState.settings.examPaperCloud !== 'object') {
-                    fullState.settings.examPaperCloud = {};
-                }
-                if (record === null) delete fullState.settings.examPaperCloud[paperKey];
-                else fullState.settings.examPaperCloud[paperKey] = record;
-                save();
-            }
-        };
+        if (fullState?.settings && 'examPaperCloud' in fullState.settings) {
+            delete fullState.settings.examPaperCloud;
+        }
     </script>
     <script src="./study-knowledge.js?v=20260908"></script>
-    <script src="./study-exam-papers.js?v=20261210c"></script>
+    <script src="./study-exam-papers.js?v=20261210d"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
