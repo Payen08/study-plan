@@ -319,6 +319,16 @@
                 border-radius: 0 !important;
                 border: none !important;
                 box-shadow: none !important;
+                transform: none !important;
+            }
+            #exam-paper-modal.ep-fullscreen .ep-header {
+                padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)) !important;
+            }
+            #exam-paper-modal.ep-fullscreen .ep-footer {
+                padding: 8px calc(16px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)) !important;
+            }
+            #exam-paper-modal.ep-fullscreen .ep-library {
+                padding: 16px calc(18px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(18px + env(safe-area-inset-left, 0px)) !important;
             }
             .ep-cloud-card {
                 border-style: dashed !important;
@@ -388,10 +398,14 @@
                 color: var(--foreground, #3f3f46) !important;
                 font-size: 13px !important;
                 font-weight: 600 !important;
+                line-height: 1 !important;
+                box-sizing: border-box !important;
                 display: inline-flex !important;
-                align-items: center;
-                justify-content: center;
+                align-items: center !important;
+                justify-content: center !important;
                 gap: 6px;
+                white-space: nowrap;
+                flex: 0 0 auto;
                 cursor: pointer;
                 transition: background 0.15s ease, color 0.15s ease;
             }
@@ -421,6 +435,7 @@
                 border-radius: 12px;
                 background: var(--surface-secondary, #f4f4f5);
                 gap: 2px;
+                flex: 0 0 auto;
             }
             .ep-seg-btn {
                 height: 30px !important;
@@ -432,9 +447,13 @@
                 color: var(--muted, #71717a) !important;
                 font-size: 12px !important;
                 font-weight: 600 !important;
+                line-height: 1 !important;
+                box-sizing: border-box !important;
+                white-space: nowrap;
                 cursor: pointer;
                 display: inline-flex !important;
-                align-items: center;
+                align-items: center !important;
+                justify-content: center !important;
                 gap: 5px;
                 transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
             }
@@ -475,9 +494,13 @@
                 color: var(--muted, #52525b) !important;
                 font-size: 12.5px !important;
                 font-weight: 600 !important;
+                line-height: 1 !important;
+                box-sizing: border-box !important;
+                white-space: nowrap;
                 cursor: pointer;
                 display: inline-flex !important;
-                align-items: center;
+                align-items: center !important;
+                justify-content: center !important;
             }
             .ep-chip.active {
                 background: var(--accent-soft, #e6f1fe) !important;
@@ -592,13 +615,24 @@
             .ep-ink-bar {
                 display: flex;
                 align-items: center;
-                justify-content: center;
-                flex-wrap: wrap;
+                justify-content: flex-start;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
                 gap: 8px;
-                padding: 8px 14px;
+                padding: 8px calc(14px + env(safe-area-inset-right, 0px)) 8px calc(14px + env(safe-area-inset-left, 0px));
                 background: var(--surface, #ffffff);
                 border-bottom: 1px solid var(--border, #e4e4e7);
                 flex-shrink: 0;
+            }
+            .ep-ink-bar::-webkit-scrollbar {
+                display: none;
+            }
+            @media (min-width: 1080px) {
+                .ep-ink-bar {
+                    justify-content: center;
+                }
             }
             .ep-color-dot {
                 width: 24px !important;
@@ -633,16 +667,17 @@
                 min-height: 0;
                 overflow: auto;
                 -webkit-overflow-scrolling: touch;
-                padding: 20px 18px 28px;
-                display: flex;
-                justify-content: center;
-                align-items: flex-start;
+                padding: 18px 16px 28px;
+                display: block;
+                text-align: center;
             }
             .ep-spread {
-                display: flex;
+                display: inline-flex;
                 gap: 16px;
                 align-items: flex-start;
                 justify-content: center;
+                text-align: left;
+                margin: 0 auto;
             }
             .ep-page-wrap {
                 position: relative;
@@ -968,6 +1003,17 @@
         document.getElementById('ep-next-btn').addEventListener('click', () => stepPage(1));
         document.getElementById('ep-zoom-out-btn').addEventListener('click', () => adjustZoom(-0.15));
         document.getElementById('ep-zoom-in-btn').addEventListener('click', () => adjustZoom(0.15));
+
+        let resizeTimer = null;
+        const handleResize = () => {
+            if (!state.open || state.step !== 'viewer') return;
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                if (state.open && state.step === 'viewer') renderCurrentSpread();
+            }, 180);
+        };
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', handleResize);
 
         document.addEventListener('keydown', (e) => {
             if (!state.open || state.step !== 'viewer') return;

@@ -9384,7 +9384,7 @@
                             Plan</span>
                         <div id="cloud-status-badge"
                             class="flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] bg-slate-50 text-slate-400 border border-slate-100 cursor-pointer"
-                            onclick="changeSyncID()" title="点击修改同步ID">
+                            onclick="handleCloudBadgeClick()" title="点击查看同步状态或修改同步 ID">
                             <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span> 未同步
                         </div>
                     </div>
@@ -16753,6 +16753,18 @@
         };
 
         // ================= 核心修改：ID 弹窗逻辑 =================
+        window.handleCloudBadgeClick = () => {
+            const err = ensureCloudDebug().lastErr;
+            if (err && typeof showToast === 'function') {
+                showToast(`同步提示：${err}`);
+            }
+            if (isCloud && !cloudSyncInFlight) {
+                if (hasPendingCloudSync()) flushPendingCloudSync();
+                else refreshCloudIfSafe(false);
+            }
+            changeSyncID();
+        };
+
         window.changeSyncID = () => {
             document.getElementById('id-cancel-btn').style.display = '';
             document.getElementById('sync-id-input').value = MY_SYNC_ID;
@@ -19876,7 +19888,7 @@ ${(ctx.relevantNotes || []).length
         };
     </script>
     <script src="./study-knowledge.js?v=20260908"></script>
-    <script src="./study-exam-papers.js?v=20261210"></script>
+    <script src="./study-exam-papers.js?v=20261210b"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
