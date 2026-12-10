@@ -10551,7 +10551,7 @@
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
         const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
-        const BUILD_TAG = 'study-plan-2026-12-10-v14';
+        const BUILD_TAG = 'study-plan-2026-12-10-v15';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
         console.log('[studyplan]', BUILD_TAG);
 
@@ -15062,13 +15062,30 @@
             return null;
         }
 
+        function buildMultiElCharMap(els) {
+            const chars = [];
+            let normStr = '';
+            const seen = new Set();
+            for (const el of els) {
+                if (!el || !el.isConnected || seen.has(el)) continue;
+                seen.add(el);
+                const m = buildDomCharMap(el);
+                for (let i = 0; i < m.chars.length; i++) chars.push(m.chars[i]);
+                normStr += m.normStr;
+            }
+            return { chars, normStr };
+        }
+
         function prepareNotebookTtsHighlight(text, segIndex = notebookTtsState.index) {
             clearNotebookTtsHighlight();
             if (notebookEditMode) return null;
-            const boundEl = notebookTtsState.segmentEls?.[segIndex];
-            const el = (boundEl && boundEl.isConnected) ? boundEl : findNotebookTtsBlockEl(text, true);
+            const bound = notebookTtsState.segmentEls?.[segIndex];
+            const boundList = Array.isArray(bound)
+                ? bound.filter(e => e && e.isConnected)
+                : (bound && bound.isConnected ? [bound] : []);
+            const el = boundList[0] || findNotebookTtsBlockEl(text, true);
             if (!el) return null;
-            const map = buildDomCharMap(el);
+            const map = boundList.length > 1 ? buildMultiElCharMap(boundList) : buildDomCharMap(el);
             const target = normalizeTtsMatchText(text);
             const targetNoNum = target.replace(/^\d+/, '');
             let segStart = -1;
@@ -15371,7 +15388,8 @@
         }
 
         window.scrollToCurrentTtsSegment = () => {
-            const boundEl = notebookTtsState.segmentEls?.[notebookTtsState.index];
+            const bound = notebookTtsState.segmentEls?.[notebookTtsState.index];
+            const boundEl = Array.isArray(bound) ? bound.find(e => e && e.isConnected) : bound;
             const text = notebookTtsState.segments[notebookTtsState.index];
             const matched = (boundEl && boundEl.isConnected) ? boundEl : findNotebookTtsBlockEl(text);
             if (matched && typeof matched.scrollIntoView === 'function') {
@@ -15488,19 +15506,88 @@
             return -1;
         }
 
+        function joinSpokenParagraphs(a, b) {
+            if (!a) return b;
+            if (!b) return a;
+            if (/[。！？!?；;.,:：]$/.test(a)) return `${a}\n${b}`;
+            return /[\u4e00-\u9fff]$/.test(a) ? `${a}。\n${b}` : `${a}. \n${b}`;
+        }
+
+        function mergeSegmentsIntoChunks(rawSegments, rawEls, startIndex = 0) {
+            const list = Array.isArray(rawSegments) ? rawSegments : [];
+            const els = Array.isArray(rawEls) ? rawEls : [];
+            const safeStart = Math.max(0, Math.min(list.length - 1, startIndex || 0));
+            const outTexts = [];
+            const outEls = [];
+
+            const packRange = (from, to, firstMax, restMax) => {
+                let bufText = '';
+                let bufEls = [];
+                let count = 0;
+                const flush = () => {
+                    if (!bufText) return;
+                    outTexts.push(bufText);
+                    outEls.push(bufEls);
+                    bufText = '';
+                    bufEls = [];
+                    count++;
+                };
+                for (let i = from; i < to; i++) {
+                    const piece = String(list[i] || '').trim();
+                    if (!piece) continue;
+                    const el = els[i] || null;
+                    const limit = count === 0 ? firstMax : restMax;
+                    const candidate = joinSpokenParagraphs(bufText, piece);
+                    if (bufText && candidate.length > limit) {
+                        flush();
+                        bufText = piece;
+                        bufEls = el ? [el] : [];
+                    } else {
+                        bufText = candidate;
+                        if (el && !bufEls.includes(el)) bufEls.push(el);
+                    }
+                }
+                flush();
+            };
+
+            // Pack segments before startIndex separately so playback begins at the exact chosen paragraph
+            if (safeStart > 0) packRange(0, safeStart, 420, 420);
+            const mappedStart = outTexts.length;
+            // First playable chunk is ~180 chars for fast time-to-first-audio; subsequent chunks ~460 chars for zero pauses
+            packRange(safeStart, list.length, 180, 460);
+            return {
+                segments: outTexts,
+                els: outEls,
+                startIndex: Math.min(mappedStart, Math.max(0, outTexts.length - 1))
+            };
+        }
+
         function startNotebookTts(segments, startIndex = 0) {
             if (!segments || !segments.length) {
                 showToast('这篇笔记还没有可朗读的文字');
                 return;
             }
             syncNotebookTtsSettingsUI();
+            const cfg = loadNotebookTtsConfig();
+            const rawEls = Array.isArray(segments._els) ? segments._els : [];
+            let finalSegments = segments;
+            let finalEls = rawEls;
+            let finalStart = Math.max(0, Math.min(segments.length - 1, startIndex || 0));
+            if (cfg.engine === 'neural' && segments.length > 1) {
+                const merged = mergeSegmentsIntoChunks(segments, rawEls, finalStart);
+                if (merged.segments.length) {
+                    finalSegments = merged.segments;
+                    finalEls = merged.els;
+                    finalStart = merged.startIndex;
+                }
+            }
             notebookTtsState.open = true;
             notebookTtsState.lastBlockIdx = -1;
             notebookTtsState.resolvedVoice = null;
             notebookTtsState.resolvedVoiceBase = null;
-            notebookTtsState.segments = segments;
-            notebookTtsState.segmentEls = Array.isArray(segments._els) ? segments._els : [];
-            notebookTtsState.index = Math.max(0, Math.min(segments.length - 1, startIndex || 0));
+            notebookTtsState.segments = finalSegments;
+            notebookTtsState.segmentEls = finalEls;
+            notebookTtsState.index = finalStart;
             playCurrentNotebookTtsSegment();
         }
 
