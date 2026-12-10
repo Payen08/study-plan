@@ -10551,7 +10551,7 @@
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
         const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
-        const BUILD_TAG = 'study-plan-2026-12-10-v13';
+        const BUILD_TAG = 'study-plan-2026-12-10-v14';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
         console.log('[studyplan]', BUILD_TAG);
 
@@ -15134,29 +15134,49 @@
             return mapped;
         }
 
-        function startNotebookTtsWordSync(audio, boundaries, segMap, token) {
+        function startNotebookTtsWordSync(audio, boundaries, segMap, token, onEarlyEnd = null) {
             const mapped = mapWordBoundariesToRanges(boundaries, segMap);
-            if (!mapped.length) return;
+            let lastWordEndMs = 0;
+            if (Array.isArray(boundaries) && boundaries.length) {
+                for (const b of boundaries) {
+                    const end = (Number(b?.t) || 0) + (Number(b?.d) || 0);
+                    if (end > lastWordEndMs) lastWordEndMs = end;
+                }
+            }
+            if (!mapped.length && !(onEarlyEnd && lastWordEndMs > 0)) return;
             let lastIdx = -1;
+            let earlyTriggered = false;
             const syncAtCurrentTime = () => {
                 if (token !== notebookTtsState.token || !audio || audio.ended) return false;
                 if (!audio.paused) {
                     const ms = audio.currentTime * 1000;
-                    let activeIdx = -1;
-                    for (let i = 0; i < mapped.length; i++) {
-                        if (mapped[i].t <= ms + 40) activeIdx = i;
-                        else break;
-                    }
-                    if (activeIdx !== lastIdx) {
-                        lastIdx = activeIdx;
-                        try {
-                            if (activeIdx >= 0) {
-                                CSS.highlights.set('nb-tts-word', new Highlight(mapped[activeIdx].range));
-                                ensureTtsRangeInView(mapped[activeIdx].range, segMap.el);
-                            } else {
-                                CSS.highlights.delete('nb-tts-word');
+                    // Trim Microsoft Edge TTS trailing silence (~500-900ms) when next segment is already buffered
+                    if (!earlyTriggered && onEarlyEnd && lastWordEndMs > 0 && ms >= lastWordEndMs + 180) {
+                        const durMs = (Number.isFinite(audio.duration) ? audio.duration : 0) * 1000;
+                        if (durMs === 0 || durMs - lastWordEndMs > 280) {
+                            if (onEarlyEnd()) {
+                                earlyTriggered = true;
+                                return false;
                             }
-                        } catch (_) {}
+                        }
+                    }
+                    if (mapped.length) {
+                        let activeIdx = -1;
+                        for (let i = 0; i < mapped.length; i++) {
+                            if (mapped[i].t <= ms + 40) activeIdx = i;
+                            else break;
+                        }
+                        if (activeIdx !== lastIdx) {
+                            lastIdx = activeIdx;
+                            try {
+                                if (activeIdx >= 0) {
+                                    CSS.highlights.set('nb-tts-word', new Highlight(mapped[activeIdx].range));
+                                    ensureTtsRangeInView(mapped[activeIdx].range, segMap.el);
+                                } else {
+                                    CSS.highlights.delete('nb-tts-word');
+                                }
+                            } catch (_) {}
+                        }
                     }
                 }
                 return true;
@@ -15197,54 +15217,69 @@
         }
 
         const notebookTtsPrefetchCache = new Map();
+        const notebookTtsResolvedKeys = new Set();
 
         function getNotebookTtsCacheKey(text, cfg) {
             const voice = getActiveNotebookTtsVoice(cfg);
             return `${voice}|${text}`;
         }
 
-        function fetchEdgeNeuralBlob(text, cfg) {
+        function fetchEdgeNeuralBlob(text, cfg, retries = 1) {
             const voice = getActiveNotebookTtsVoice(cfg);
             const key = getNotebookTtsCacheKey(text, cfg);
             if (notebookTtsPrefetchCache.has(key)) return notebookTtsPrefetchCache.get(key);
-            const promise = fetch(STUDY_TTS_ENDPOINT, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'apikey': SUPABASE_KEY,
-                    'Authorization': `Bearer ${SUPABASE_KEY}`
-                },
-                body: JSON.stringify({
-                    text,
-                    voice,
-                    // Always synthesize at clean 1.0x to prevent Edge SSML from swallowing syllables; apply speed via audio.playbackRate
-                    rate: 1.0,
-                    withTimings: true
-                })
-            }).then(async res => {
-                if (!res.ok) throw new Error(`Edge TTS HTTP ${res.status}`);
-                const ct = res.headers.get('content-type') || '';
-                if (ct.includes('application/json')) {
-                    const data = await res.json();
-                    const blob = base64ToAudioBlob(data.audioBase64 || '');
-                    return {
-                        blob,
-                        url: URL.createObjectURL(blob),
-                        boundaries: Array.isArray(data.boundaries) ? data.boundaries : []
-                    };
+            const doRequest = async (attemptsLeft) => {
+                try {
+                    const res = await fetch(STUDY_TTS_ENDPOINT, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': `Bearer ${SUPABASE_KEY}`
+                        },
+                        body: JSON.stringify({
+                            text,
+                            voice,
+                            // Always synthesize at clean 1.0x to prevent Edge SSML from swallowing syllables; apply speed via audio.playbackRate
+                            rate: 1.0,
+                            withTimings: true
+                        })
+                    });
+                    if (!res.ok) throw new Error(`Edge TTS HTTP ${res.status}`);
+                    const ct = res.headers.get('content-type') || '';
+                    let payload;
+                    if (ct.includes('application/json')) {
+                        const data = await res.json();
+                        const blob = base64ToAudioBlob(data.audioBase64 || '');
+                        payload = {
+                            blob,
+                            url: URL.createObjectURL(blob),
+                            boundaries: Array.isArray(data.boundaries) ? data.boundaries : []
+                        };
+                    } else {
+                        const blob = await res.blob();
+                        payload = { blob, url: URL.createObjectURL(blob), boundaries: [] };
+                    }
+                    notebookTtsResolvedKeys.add(key);
+                    return payload;
+                } catch (err) {
+                    if (attemptsLeft > 0) {
+                        await new Promise(r => setTimeout(r, 250));
+                        return doRequest(attemptsLeft - 1);
+                    }
+                    notebookTtsPrefetchCache.delete(key);
+                    notebookTtsResolvedKeys.delete(key);
+                    throw err;
                 }
-                const blob = await res.blob();
-                return { blob, url: URL.createObjectURL(blob), boundaries: [] };
-            }).catch(err => {
-                notebookTtsPrefetchCache.delete(key);
-                throw err;
-            });
+            };
+            const promise = doRequest(retries);
             notebookTtsPrefetchCache.set(key, promise);
             if (notebookTtsPrefetchCache.size > 36) {
                 const firstKey = notebookTtsPrefetchCache.keys().next().value;
                 if (firstKey) {
                     const evicted = notebookTtsPrefetchCache.get(firstKey);
                     notebookTtsPrefetchCache.delete(firstKey);
+                    notebookTtsResolvedKeys.delete(firstKey);
                     Promise.resolve(evicted).then(item => {
                         if (item?.url && item.url !== notebookTtsState.audioUrl) {
                             try { URL.revokeObjectURL(item.url); } catch (_) {}
@@ -15255,20 +15290,47 @@
             return promise;
         }
 
-        function prefetchUpcomingNotebookTts(cfg) {
+        function prefetchUpcomingNotebookTts(cfg, token) {
             if (cfg.engine !== 'neural') return;
             const lookahead = notebookTtsState.rate >= 1.5 ? 4 : 3;
-            for (let offset = 1; offset <= lookahead; offset++) {
-                const nextText = notebookTtsState.segments[notebookTtsState.index + offset];
-                if (nextText) fetchEdgeNeuralBlob(nextText, cfg).catch(() => {});
-            }
+            const startIdx = notebookTtsState.index;
+            // Fetch next 2 in parallel, then chain remaining to avoid bursting Bing/Supabase with 5 concurrent sockets
+            const runOffset = (offset) => {
+                if (token !== notebookTtsState.token || offset > lookahead) return;
+                const nextText = notebookTtsState.segments[startIdx + offset];
+                if (!nextText) return;
+                fetchEdgeNeuralBlob(nextText, cfg, 1)
+                    .catch(() => {})
+                    .finally(() => runOffset(offset + 2));
+            };
+            runOffset(1);
+            runOffset(2);
         }
 
         async function speakSegmentWithEdgeNeural(text, cfg, token) {
-            // Immediately kick off prefetch for upcoming paragraphs in parallel so transitions have zero gap
-            prefetchUpcomingNotebookTts(cfg);
-            const payload = await fetchEdgeNeuralBlob(text, cfg);
+            const curKey = getNotebookTtsCacheKey(text, cfg);
+            const alreadyCached = notebookTtsResolvedKeys.has(curKey);
+            let waitTimer = null;
+            if (!alreadyCached) {
+                waitTimer = setTimeout(() => {
+                    if (token !== notebookTtsState.token) return;
+                    const prog = document.getElementById('nb-tts-progress');
+                    if (prog) prog.textContent = '缓冲中…';
+                }, 400);
+            } else {
+                prefetchUpcomingNotebookTts(cfg, token);
+            }
+            let payload;
+            try {
+                payload = await fetchEdgeNeuralBlob(text, cfg, 1);
+            } finally {
+                if (waitTimer) clearTimeout(waitTimer);
+            }
             if (token !== notebookTtsState.token) return;
+            if (!alreadyCached) {
+                updateNotebookTtsBarUI();
+                prefetchUpcomingNotebookTts(cfg, token);
+            }
             releaseNotebookTtsAudio();
             const segMap = prepareNotebookTtsHighlight(text, notebookTtsState.index);
             const url = payload.url || URL.createObjectURL(payload.blob);
@@ -15281,7 +15343,13 @@
             applyNotebookAudioRate(audio, notebookTtsState.rate);
             notebookTtsState.audio = audio;
             notebookTtsState.audioUrl = url;
-            audio.onended = () => handleNotebookTtsSegmentDone(token);
+            let finished = false;
+            const finishOnce = () => {
+                if (finished || token !== notebookTtsState.token) return;
+                finished = true;
+                handleNotebookTtsSegmentDone(token);
+            };
+            audio.onended = finishOnce;
             audio.onerror = () => {
                 if (token !== notebookTtsState.token) return;
                 clearNotebookTtsHighlight();
@@ -15289,8 +15357,16 @@
                 updateNotebookTtsBarUI();
             };
             await audio.play();
-            if (token === notebookTtsState.token && segMap) {
-                startNotebookTtsWordSync(audio, payload.boundaries, segMap, token);
+            if (token === notebookTtsState.token) {
+                const nextText = notebookTtsState.segments[notebookTtsState.index + 1];
+                const canEarlyAdvance = () => {
+                    if (cfg.loop || cfg.autoNext === false || !nextText) return false;
+                    const nextKey = getNotebookTtsCacheKey(nextText, cfg);
+                    if (!notebookTtsResolvedKeys.has(nextKey)) return false;
+                    finishOnce();
+                    return true;
+                };
+                startNotebookTtsWordSync(audio, payload.boundaries, segMap, token, canEarlyAdvance);
             }
         }
 
