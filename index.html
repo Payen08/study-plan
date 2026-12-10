@@ -313,16 +313,16 @@
         }
 
         .task-check-zone {
-            width: 44px;
-            min-width: 44px;
+            width: 30px;
+            min-width: 30px;
             border-right-color: var(--color-border-weak) !important;
             background: color-mix(in srgb, currentColor 4%, transparent) !important;
         }
 
         .task-checkbox {
-            width: 20px;
-            height: 20px;
-            border-radius: 6px;
+            width: 16px;
+            height: 16px;
+            border-radius: 5px;
         }
 
         .action-btn.icon-btn,
@@ -1521,9 +1521,13 @@
             max-width: 100%;
         }
 
+        .task-item:last-child {
+            margin-bottom: 0;
+        }
+
         /* 左侧点击区 */
         .task-check-zone {
-            width: 38px;
+            width: 30px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1534,10 +1538,10 @@
         }
 
         .task-checkbox {
-            width: 18px;
-            height: 18px;
+            width: 16px;
+            height: 16px;
             border: 2px solid currentColor;
-            border-radius: 6px;
+            border-radius: 5px;
             opacity: 0.5;
             transition: 0.2s;
             display: flex;
@@ -1548,13 +1552,35 @@
         /* 右侧内容区 */
         .task-content-zone {
             flex: 1;
-            padding: 8px 10px;
+            padding: 7px 8px;
             cursor: pointer;
             display: flex;
             align-items: center;
             min-width: 0;
+            font-size: 0.85rem;
+            line-height: 1.4;
             overflow-wrap: anywhere;
             word-break: break-word;
+        }
+
+        .task-text {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        @media (max-width: 768px) {
+            .task-check-zone {
+                width: 38px;
+                min-width: 38px;
+            }
+            .task-checkbox {
+                width: 18px;
+                height: 18px;
+            }
         }
 
         .task-item.done {
@@ -8208,17 +8234,18 @@
             .countdown-box { min-width: 88px !important; padding-inline: 8px !important; }
         }
         @media (min-width: 800px) and (max-width: 1199px) {
-            .day-card { padding: 10px !important; }
+            .day-card { padding: 10px 8px 8px !important; }
             .day-header-mobile {
-                display: grid !important;
-                grid-template-columns: minmax(0, 1fr);
-                align-items: start !important;
-                gap: 8px;
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 4px !important;
             }
             .day-header-mobile > .flex {
-                width: 100%;
+                width: auto;
                 justify-content: flex-end;
-                gap: 8px !important;
+                gap: 2px !important;
             }
         }
 
@@ -8381,6 +8408,29 @@
         body.dark-mode .action-btn.icon-btn.note-trigger.has-note-icon {
             background: var(--accent-soft) !important;
             color: var(--accent) !important;
+        }
+
+        @media (min-width: 800px) and (max-width: 1199px) {
+            body.hero-ui .day-num {
+                width: 26px !important;
+                height: 26px !important;
+                font-size: 14px !important;
+            }
+            body.hero-ui .day-actions {
+                gap: 2px !important;
+            }
+            body.hero-ui .action-btn.icon-btn,
+            body.hero-ui.dark-mode .action-btn.icon-btn {
+                width: 28px !important;
+                height: 28px !important;
+                min-width: 28px !important;
+                min-height: 28px !important;
+                border-radius: 8px !important;
+            }
+            body.hero-ui .action-btn.icon-btn svg {
+                width: 19px !important;
+                height: 19px !important;
+            }
         }
 
         /* HeroUI Modal + Input: compact command palette instead of a blank sheet. */
@@ -10501,7 +10551,7 @@
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
         const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
-        const BUILD_TAG = 'study-plan-2026-12-10-v6';
+        const BUILD_TAG = 'study-plan-2026-12-10-v9';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
         console.log('[studyplan]', BUILD_TAG);
 
@@ -11485,7 +11535,11 @@
             // 右侧内容区
             const contentZone = document.createElement('div');
             contentZone.className = 'task-content-zone';
-            contentZone.innerText = t.text;
+            contentZone.title = t.text;
+            const textSpan = document.createElement('span');
+            textSpan.className = 'task-text';
+            textSpan.textContent = t.text;
+            contentZone.appendChild(textSpan);
             contentZone.onclick = (e) => {
                 if (!isCustom) return;
                 window.openTaskManage(key, t.id, t.text);
