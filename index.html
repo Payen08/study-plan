@@ -10551,7 +10551,7 @@
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
         const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
-        const BUILD_TAG = 'study-plan-2026-12-10-v12';
+        const BUILD_TAG = 'study-plan-2026-12-10-v13';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
         console.log('[studyplan]', BUILD_TAG);
 
@@ -14768,6 +14768,7 @@
                 if ('preservesPitch' in audio) audio.preservesPitch = true;
                 if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
                 if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+                audio.defaultPlaybackRate = r;
                 audio.playbackRate = r;
             } catch (_) {}
         }
@@ -14890,16 +14891,29 @@
             }
         }
 
+        function getOrCreateNotebookTtsAudio() {
+            if (!notebookTtsState.audioEl) {
+                const a = new Audio();
+                a.preload = 'auto';
+                a.playsInline = true;
+                notebookTtsState.audioEl = a;
+            }
+            return notebookTtsState.audioEl;
+        }
+
         function releaseNotebookTtsAudio() {
             clearNotebookTtsHighlight();
             if (notebookTtsState.audio) {
-                try { notebookTtsState.audio.pause(); notebookTtsState.audio.src = ''; } catch (_) {}
+                try {
+                    notebookTtsState.audio.onended = null;
+                    notebookTtsState.audio.onerror = null;
+                    notebookTtsState.audio.ontimeupdate = null;
+                    notebookTtsState.audio.onloadedmetadata = null;
+                    notebookTtsState.audio.pause();
+                } catch (_) {}
                 notebookTtsState.audio = null;
             }
-            if (notebookTtsState.audioUrl) {
-                try { URL.revokeObjectURL(notebookTtsState.audioUrl); } catch (_) {}
-                notebookTtsState.audioUrl = null;
-            }
+            notebookTtsState.audioUrl = null;
         }
 
         function normalizeTtsMatchText(text) {
@@ -15212,40 +15226,58 @@
                 const ct = res.headers.get('content-type') || '';
                 if (ct.includes('application/json')) {
                     const data = await res.json();
+                    const blob = base64ToAudioBlob(data.audioBase64 || '');
                     return {
-                        blob: base64ToAudioBlob(data.audioBase64 || ''),
+                        blob,
+                        url: URL.createObjectURL(blob),
                         boundaries: Array.isArray(data.boundaries) ? data.boundaries : []
                     };
                 }
-                return { blob: await res.blob(), boundaries: [] };
+                const blob = await res.blob();
+                return { blob, url: URL.createObjectURL(blob), boundaries: [] };
             }).catch(err => {
                 notebookTtsPrefetchCache.delete(key);
                 throw err;
             });
             notebookTtsPrefetchCache.set(key, promise);
-            if (notebookTtsPrefetchCache.size > 16) {
+            if (notebookTtsPrefetchCache.size > 36) {
                 const firstKey = notebookTtsPrefetchCache.keys().next().value;
-                if (firstKey) notebookTtsPrefetchCache.delete(firstKey);
+                if (firstKey) {
+                    const evicted = notebookTtsPrefetchCache.get(firstKey);
+                    notebookTtsPrefetchCache.delete(firstKey);
+                    Promise.resolve(evicted).then(item => {
+                        if (item?.url && item.url !== notebookTtsState.audioUrl) {
+                            try { URL.revokeObjectURL(item.url); } catch (_) {}
+                        }
+                    }).catch(() => {});
+                }
             }
             return promise;
         }
 
         function prefetchUpcomingNotebookTts(cfg) {
             if (cfg.engine !== 'neural') return;
-            for (let offset = 1; offset <= 2; offset++) {
+            const lookahead = notebookTtsState.rate >= 1.5 ? 4 : 3;
+            for (let offset = 1; offset <= lookahead; offset++) {
                 const nextText = notebookTtsState.segments[notebookTtsState.index + offset];
                 if (nextText) fetchEdgeNeuralBlob(nextText, cfg).catch(() => {});
             }
         }
 
         async function speakSegmentWithEdgeNeural(text, cfg, token) {
+            // Immediately kick off prefetch for upcoming paragraphs in parallel so transitions have zero gap
+            prefetchUpcomingNotebookTts(cfg);
             const payload = await fetchEdgeNeuralBlob(text, cfg);
             if (token !== notebookTtsState.token) return;
-            prefetchUpcomingNotebookTts(cfg);
             releaseNotebookTtsAudio();
             const segMap = prepareNotebookTtsHighlight(text, notebookTtsState.index);
-            const url = URL.createObjectURL(payload.blob);
-            const audio = new Audio(url);
+            const url = payload.url || URL.createObjectURL(payload.blob);
+            const audio = getOrCreateNotebookTtsAudio();
+            applyNotebookAudioRate(audio, notebookTtsState.rate);
+            audio.onloadedmetadata = () => {
+                applyNotebookAudioRate(audio, notebookTtsState.rate);
+            };
+            audio.src = url;
             applyNotebookAudioRate(audio, notebookTtsState.rate);
             notebookTtsState.audio = audio;
             notebookTtsState.audioUrl = url;
@@ -15257,7 +15289,6 @@
                 updateNotebookTtsBarUI();
             };
             await audio.play();
-            applyNotebookAudioRate(audio, notebookTtsState.rate);
             if (token === notebookTtsState.token && segMap) {
                 startNotebookTtsWordSync(audio, payload.boundaries, segMap, token);
             }
