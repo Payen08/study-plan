@@ -670,11 +670,11 @@
                 touch-action: pan-x pan-y;
                 cursor: grab;
             }
-            .ep-viewer.drawing-active .ep-ink-canvas {
+            .ep-viewer.drawing-active:not(.pencil-only) .ep-ink-canvas {
                 touch-action: none;
                 cursor: crosshair;
             }
-            .ep-viewer.eraser-active .ep-ink-canvas {
+            .ep-viewer.eraser-active:not(.pencil-only) .ep-ink-canvas {
                 touch-action: none;
                 cursor: cell;
             }
@@ -1024,7 +1024,8 @@
         document.getElementById('ep-pencil-only-btn').addEventListener('click', () => {
             state.pencilOnly = !state.pencilOnly;
             document.getElementById('ep-pencil-only-btn').classList.toggle('active', state.pencilOnly);
-            toast(state.pencilOnly ? '已开启仅 Apple Pencil 书写（手指用于滚动）' : '已关闭仅 Pencil 限制（触控/鼠标均可画）');
+            document.getElementById('ep-viewer-view')?.classList.toggle('pencil-only', state.pencilOnly);
+            toast(state.pencilOnly ? '已开启仅 Apple Pencil 书写（手指/鼠标用于拖动画板）' : '已关闭仅 Pencil 限制（触控/鼠标均可画）');
         });
 
         // Undo / Redo / Clear
@@ -1074,8 +1075,8 @@
                 scrollTop: stageEl.scrollTop,
                 time: Date.now()
             };
-            // Mouse drag-to-pan in browse mode
-            if (e.pointerType === 'mouse' && state.tool === 'browse') {
+            // Mouse drag-to-pan in browse mode or when Pencil-only is enabled
+            if (e.pointerType === 'mouse' && (state.tool === 'browse' || state.pencilOnly)) {
                 dragPanState = {
                     pointerId: e.pointerId,
                     startX: e.clientX,
@@ -1673,6 +1674,7 @@
         if (viewer) {
             viewer.classList.toggle('drawing-active', state.tool === 'pen' || state.tool === 'highlighter');
             viewer.classList.toggle('eraser-active', state.tool === 'eraser');
+            viewer.classList.toggle('pencil-only', !!state.pencilOnly);
         }
     }
 
@@ -2045,8 +2047,13 @@
             };
         };
 
-        // Cancel accidental stray dot when a second finger lands for pinch-to-zoom
+        // Prevent Apple Pencil from scrolling when touch-action allows finger pan,
+        // and cancel accidental stray dot when a second finger lands for pinch-to-zoom.
         canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1 && e.touches[0]?.touchType === 'stylus') {
+                e.preventDefault();
+                return;
+            }
             if (e.touches.length >= 2 && activePointerId !== null) {
                 try { canvas.releasePointerCapture(activePointerId); } catch (_) {}
                 if (currentStroke && currentStroke.points.length <= 4) {
@@ -2059,10 +2066,10 @@
                 currentStroke = null;
                 erasing = false;
             }
-        }, { passive: true });
+        }, { passive: false });
 
         canvas.addEventListener('touchmove', (e) => {
-            if (activePointerId !== null && e.touches.length === 1) {
+            if ((activePointerId !== null || e.touches[0]?.touchType === 'stylus') && e.touches.length === 1) {
                 e.preventDefault();
             }
         }, { passive: false });
