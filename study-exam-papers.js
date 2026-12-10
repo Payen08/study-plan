@@ -634,6 +634,15 @@
                 user-select: none;
                 -webkit-user-select: none;
             }
+            .ep-board-sheet {
+                width: 100%;
+                height: 100%;
+                background-color: #ffffff;
+                background-image: radial-gradient(rgba(15, 23, 42, 0.11) 1px, transparent 1px);
+                background-size: 24px 24px;
+                user-select: none;
+                -webkit-user-select: none;
+            }
             .ep-docx-sheet {
                 background: #ffffff;
                 color: #11181c;
@@ -858,8 +867,11 @@
                 <!-- Library View -->
                 <div id="ep-library-view" class="ep-library">
                     <div class="ep-toolbar">
-                        <input type="text" id="ep-search-input" class="ep-search" placeholder="搜索试卷名称或科目…">
+                        <input type="text" id="ep-search-input" class="ep-search" placeholder="搜索试卷或白板名称…">
                         <input type="file" id="ep-file-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+                        <button type="button" id="ep-new-board-btn" class="ep-icon-btn" title="新建空白手写白板">
+                            <i class="fas fa-chalkboard"></i><span>新建白板</span>
+                        </button>
                         <button type="button" id="ep-upload-btn" class="ep-icon-btn primary">
                             <i class="fas fa-cloud-upload-alt"></i><span>上传 PDF / Word</span>
                         </button>
@@ -878,6 +890,7 @@
                             <button type="button" id="ep-prev-btn" class="ep-icon-btn" title="上一页"><i class="fas fa-chevron-left"></i></button>
                             <span id="ep-page-indicator" class="ep-page-indicator">1 / 1</span>
                             <button type="button" id="ep-next-btn" class="ep-icon-btn" title="下一页"><i class="fas fa-chevron-right"></i></button>
+                            <button type="button" id="ep-add-board-page-btn" class="ep-icon-btn" hidden title="新增一页空白白板"><i class="fas fa-plus"></i></button>
                         </div>
                         <div class="ep-dock-center">
                             <div class="ep-segment" id="ep-tool-seg" role="group" aria-label="批注工具">
@@ -926,6 +939,8 @@
             inp.value = '';
             inp.click();
         });
+        document.getElementById('ep-new-board-btn').addEventListener('click', createWhiteboard);
+        document.getElementById('ep-add-board-page-btn').addEventListener('click', addWhiteboardPage);
         document.getElementById('ep-upload-btn').addEventListener('click', () => {
             state.relinkTargetKey = null;
             const inp = document.getElementById('ep-file-input');
@@ -1334,29 +1349,35 @@
             empty.className = 'ep-empty';
             empty.style.gridColumn = '1 / -1';
             empty.innerHTML = `
-                <i class="fas fa-file-pdf" style="font-size:32px;color:#ef4444;opacity:0.75;"></i>
-                <div style="font-size:15px;font-weight:700;color:var(--foreground,#11181c);">还没有上传 PDF / Word 试卷</div>
-                <div style="font-size:12.5px;">试卷与手写笔迹均仅保存在本机浏览器，支持 iPad Apple Pencil 批改与单/双页切换</div>
+                <i class="fas fa-chalkboard" style="font-size:32px;color:var(--accent,#006fee);opacity:0.75;"></i>
+                <div style="font-size:15px;font-weight:700;color:var(--foreground,#11181c);">还没有试卷或白板</div>
+                <div style="font-size:12.5px;">可上传 PDF / Word 试卷，或点击上方「新建白板」直接手写草稿与笔记（仅存本机，离线可用）</div>
             `;
             grid.appendChild(empty);
             return;
         }
         const localHtml = list.map(p => {
             const isDocx = p.fileKind === 'docx';
-            const iconStyle = isDocx ? 'background:rgba(37,99,235,0.12);color:#2563eb;' : '';
-            const iconCls = isDocx ? 'fa-file-word' : 'fa-file-pdf';
+            const isBoard = p.fileKind === 'board';
+            const iconStyle = isBoard
+                ? 'background:rgba(16,185,129,0.12);color:#059669;'
+                : (isDocx ? 'background:rgba(37,99,235,0.12);color:#2563eb;' : '');
+            const iconCls = isBoard ? 'fa-chalkboard' : (isDocx ? 'fa-file-word' : 'fa-file-pdf');
+            const metaText = isBoard
+                ? `白板 · ${Math.max(1, Number(p.pageCount) || 1)} 页`
+                : `${isDocx ? 'Word · ' : (p.pageCount ? `${p.pageCount} 页 · ` : '')}${formatFileSize(p.size)}`;
             return `
             <div class="ep-card" data-paper-id="${esc(p.id)}">
                 <div class="ep-card-top">
                     <span class="ep-pdf-icon" style="${iconStyle}"><i class="fas ${iconCls}"></i></span>
-                    <button type="button" class="ep-icon-btn danger" data-del-id="${esc(p.id)}" title="删除试卷" style="height:28px !important;min-height:28px !important;min-width:28px !important;padding:0 !important;">
+                    <button type="button" class="ep-icon-btn danger" data-del-id="${esc(p.id)}" title="删除" style="height:28px !important;min-height:28px !important;min-width:28px !important;padding:0 !important;">
                         <i class="fas fa-trash-alt" style="font-size:12px;"></i>
                     </button>
                 </div>
                 <div class="ep-card-title">${esc(p.title)}</div>
                 <div class="ep-card-meta">
-                    <span class="ep-badge">${esc(subjectName(p.subjectType))}</span>
-                    <span>${isDocx ? 'Word · ' : (p.pageCount ? `${p.pageCount} 页 · ` : '')}${formatFileSize(p.size)}</span>
+                    <span class="ep-badge">${esc(isBoard ? '自由白板' : subjectName(p.subjectType))}</span>
+                    <span>${metaText}</span>
                 </div>
             </div>`;
         }).join('');
@@ -1498,14 +1519,55 @@
         document.getElementById('ep-view-mode-seg').hidden = true;
         document.getElementById('ep-relink-btn').hidden = true;
         document.getElementById('ep-export-btn').hidden = true;
+        document.getElementById('ep-add-board-page-btn').hidden = true;
         document.getElementById('ep-header-title').textContent = '试卷库 · PDF 批改';
         renderSubjectFilters();
         renderLibraryGrid();
     }
 
+    async function createWhiteboard() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const label = `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const id = `board-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const iso = now.toISOString();
+        const subjectType = state.subjectFilter !== 'all' ? state.subjectFilter : (getSubjects()[0]?.type || 'cat-4');
+        const board = {
+            id,
+            paperKey: id,
+            title: `白板草稿 ${label}`,
+            fileKind: 'board',
+            subjectType,
+            size: 0,
+            pageCount: 1,
+            lastPage: 1,
+            viewMode: 'single',
+            createdAt: iso,
+            updatedAt: iso
+        };
+        await dbPut('papers', board);
+        await loadPapers();
+        state.tool = 'pen';
+        await openPaper(id);
+        toast('已新建空白白板，可以直接书写');
+    }
+
+    async function addWhiteboardPage() {
+        if (!state.activePaper || state.activePaper.fileKind !== 'board') return;
+        const nextTotal = Math.max(1, Number(state.activePaper.pageCount) || 1) + 1;
+        state.activePaper.pageCount = nextTotal;
+        state.currentPage = state.viewMode === 'double'
+            ? (nextTotal % 2 === 0 ? Math.max(1, nextTotal - 1) : nextTotal)
+            : nextTotal;
+        persistActivePaperMeta();
+        await renderCurrentSpread();
+        toast(`已新增第 ${nextTotal} 页白板`);
+    }
+
     async function openPaper(paperId) {
         const paper = await dbGet('papers', paperId);
-        if (!paper || (!paper.blob && !paper.data)) {
+        const isBoard = paper?.fileKind === 'board';
+        if (!paper || (!isBoard && !paper.blob && !paper.data)) {
             toast('找不到该试卷数据');
             return;
         }
@@ -1527,15 +1589,16 @@
         document.getElementById('ep-viewer-view').hidden = false;
         document.getElementById('ep-back-btn').hidden = false;
         document.getElementById('ep-view-mode-seg').hidden = isDocx;
-        document.getElementById('ep-relink-btn').hidden = false;
+        document.getElementById('ep-relink-btn').hidden = isBoard;
         document.getElementById('ep-export-btn').hidden = isDocx;
-        document.getElementById('ep-header-title').textContent = paper.title || (isDocx ? 'Word 试卷' : 'PDF 试卷');
-        document.getElementById('ep-header-badge').textContent = `${subjectName(paper.subjectType)}${isDocx ? ' · Word' : ''}`;
+        document.getElementById('ep-add-board-page-btn').hidden = !isBoard;
+        document.getElementById('ep-header-title').textContent = paper.title || (isBoard ? '自由白板' : (isDocx ? 'Word 试卷' : 'PDF 试卷'));
+        document.getElementById('ep-header-badge').textContent = isBoard ? '自由白板' : `${subjectName(paper.subjectType)}${isDocx ? ' · Word' : ''}`;
         syncViewModeUI();
         setTool(state.tool);
 
         const spread = document.getElementById('ep-spread');
-        spread.innerHTML = `<div class="ep-loading">正在加载 ${isDocx ? 'Word' : 'PDF'} 试卷…</div>`;
+        spread.innerHTML = `<div class="ep-loading">正在加载${isBoard ? '白板' : (isDocx ? ' Word 试卷' : ' PDF 试卷')}…</div>`;
 
         try {
             const strokeRows = await dbGetPaperStrokes(paper.id);
@@ -1544,6 +1607,13 @@
                     state.strokesByPage.set(row.pageNum, row.strokes);
                 }
             });
+            if (isBoard) {
+                state.pdfDoc = null;
+                const total = Math.max(1, Number(paper.pageCount) || 1);
+                if (state.currentPage > total) state.currentPage = total;
+                await renderCurrentSpread();
+                return;
+            }
             if (isDocx) {
                 const mammoth = await ensureMammothJs();
                 const buf = paper.blob ? await paper.blob.arrayBuffer() : paper.data;
@@ -1606,10 +1676,18 @@
         }
     }
 
+    function getTotalPages() {
+        if (state.activePaper?.fileKind === 'board') {
+            return Math.max(1, Number(state.activePaper.pageCount) || 1);
+        }
+        if (state.activePaper?.fileKind === 'docx') return 1;
+        return state.pdfDoc ? state.pdfDoc.numPages : 0;
+    }
+
     function getVisiblePages() {
         if (state.activePaper?.fileKind === 'docx') return [1];
-        if (!state.pdfDoc) return [];
-        const total = state.pdfDoc.numPages;
+        const total = getTotalPages();
+        if (!total) return [];
         if (state.viewMode === 'double') {
             const p1 = Math.max(1, Math.min(total, state.currentPage));
             return p1 + 1 <= total ? [p1, p1 + 1] : [p1];
@@ -1618,8 +1696,8 @@
     }
 
     function stepPage(delta) {
-        if (!state.pdfDoc) return;
-        const total = state.pdfDoc.numPages;
+        const total = getTotalPages();
+        if (!total) return;
         const step = state.viewMode === 'double' ? 2 : 1;
         let next = state.currentPage + delta * step;
         if (state.viewMode === 'double') {
@@ -1717,6 +1795,56 @@
         const spread = document.getElementById('ep-spread');
         const zoomLabel = document.getElementById('ep-zoom-label');
         if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+
+        // Freehand whiteboard sheet rendering
+        if (state.activePaper?.fileKind === 'board') {
+            const pages = getVisiblePages();
+            const total = getTotalPages();
+            const indicator = document.getElementById('ep-page-indicator');
+            if (indicator) {
+                indicator.textContent = pages.length === 2 ? `${pages[0]}-${pages[1]} / ${total}` : `${pages[0]} / ${total}`;
+            }
+            document.getElementById('ep-prev-btn').disabled = pages[0] <= 1;
+            document.getElementById('ep-next-btn').disabled = pages[pages.length - 1] >= total;
+
+            const availW = Math.max(300, (stage.clientWidth || 900) - 44);
+            const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
+            const cssW = Math.round(targetPageW * state.zoom);
+            const cssH = Math.round(cssW * 1.414);
+            const dpr = getSafeCanvasDpr(cssW, cssH, Math.min(2.0, window.devicePixelRatio || 1));
+
+            releaseSpreadCanvases(spread);
+            spread.innerHTML = '';
+            for (const pageNum of pages) {
+                const wrap = document.createElement('div');
+                wrap.className = 'ep-page-wrap';
+                wrap.dataset.pageNum = String(pageNum);
+                wrap.style.width = `${cssW}px`;
+                wrap.style.height = `${cssH}px`;
+
+                const sheet = document.createElement('div');
+                sheet.className = 'ep-board-sheet';
+
+                const inkCanvas = document.createElement('canvas');
+                inkCanvas.className = 'ep-ink-canvas';
+                inkCanvas.width = Math.round(cssW * dpr);
+                inkCanvas.height = Math.round(cssH * dpr);
+                inkCanvas.dataset.pageNum = String(pageNum);
+
+                const numPill = document.createElement('span');
+                numPill.className = 'ep-page-num-pill';
+                numPill.textContent = `${pageNum}`;
+
+                wrap.appendChild(sheet);
+                wrap.appendChild(inkCanvas);
+                wrap.appendChild(numPill);
+                spread.appendChild(wrap);
+
+                attachInkCanvasEvents(inkCanvas, pageNum);
+                redrawInkCanvas(inkCanvas, pageNum);
+            }
+            return;
+        }
 
         // Word (.docx) sheet rendering with full Apple Pencil ink canvas overlay
         if (state.activePaper?.fileKind === 'docx') {
@@ -2068,18 +2196,23 @@
         const firstWrap = wraps[0];
         const pdfCanvas = firstWrap.querySelector('.ep-pdf-canvas');
         const inkCanvas = firstWrap.querySelector('.ep-ink-canvas');
-        if (!pdfCanvas || !inkCanvas) return;
+        if (!inkCanvas) return;
         const merged = document.createElement('canvas');
-        merged.width = pdfCanvas.width;
-        merged.height = pdfCanvas.height;
+        merged.width = pdfCanvas ? pdfCanvas.width : inkCanvas.width;
+        merged.height = pdfCanvas ? pdfCanvas.height : inkCanvas.height;
         const ctx = merged.getContext('2d');
-        ctx.drawImage(pdfCanvas, 0, 0);
+        if (pdfCanvas) {
+            ctx.drawImage(pdfCanvas, 0, 0);
+        } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, merged.width, merged.height);
+        }
         ctx.drawImage(inkCanvas, 0, 0, merged.width, merged.height);
         const link = document.createElement('a');
         link.download = `${state.activePaper?.title || '试卷'}-p${firstWrap.dataset.pageNum || 1}.png`;
         link.href = merged.toDataURL('image/png');
         link.click();
-        toast('已导出当前页批注图片');
+        toast(pdfCanvas ? '已导出当前页批注图片' : '已导出白板图片');
     }
 
     function syncFullscreenUI() {
@@ -2095,7 +2228,7 @@
     function toggleFullscreen() {
         state.fullscreen = !state.fullscreen;
         syncFullscreenUI();
-        if (state.step === 'viewer' && state.pdfDoc) {
+        if (state.step === 'viewer' && (state.pdfDoc || state.activePaper)) {
             renderCurrentSpread();
         }
     }
