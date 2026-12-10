@@ -235,6 +235,7 @@
         style.textContent = `
             #exam-paper-modal {
                 z-index: 120;
+                overscroll-behavior: none;
             }
             #exam-paper-modal [hidden] {
                 display: none !important;
@@ -275,6 +276,7 @@
                 padding: 0 !important;
                 border-radius: 24px !important;
                 overflow: hidden;
+                overscroll-behavior: none;
                 display: flex;
                 flex-direction: column;
                 background: var(--surface, #ffffff) !important;
@@ -600,6 +602,7 @@
                 flex: 1;
                 min-height: 0;
                 overflow: auto;
+                overscroll-behavior: none;
                 -webkit-overflow-scrolling: touch;
                 touch-action: pan-x pan-y;
                 padding: 18px 16px 28px;
@@ -1084,11 +1087,13 @@
         });
 
         const endMouseDrag = (e) => {
-            if (dragPanState && (!e || dragPanState.pointerId === e.pointerId)) {
+            if (dragPanState && (!e || e.pointerId === undefined || dragPanState.pointerId === e.pointerId)) {
                 dragPanState = null;
                 stageEl.classList.remove('ep-dragging');
             }
         };
+        window.addEventListener('pointerup', endMouseDrag);
+        window.addEventListener('blur', () => endMouseDrag());
 
         stageEl.addEventListener('pointerup', (e) => {
             endMouseDrag(e);
@@ -1486,6 +1491,7 @@
         state.activePaper = null;
         state.strokesByPage.clear();
         state.redoByPage.clear();
+        releaseSpreadCanvases(document.getElementById('ep-spread'));
         document.getElementById('ep-library-view').hidden = false;
         document.getElementById('ep-viewer-view').hidden = true;
         document.getElementById('ep-back-btn').hidden = true;
@@ -1686,6 +1692,26 @@
         dbPut('papers', state.activePaper).catch(() => {});
     }
 
+    function releaseSpreadCanvases(container) {
+        if (!container) return;
+        container.querySelectorAll('canvas').forEach(c => {
+            try {
+                c.width = 0;
+                c.height = 0;
+            } catch (_) {}
+        });
+    }
+
+    function getSafeCanvasDpr(cssW, cssH, preferredDpr) {
+        const w = Math.max(1, cssW);
+        const h = Math.max(1, cssH);
+        const maxPixels = 4500000; // ~18MB per canvas, safe under iOS/iPadOS Safari GPU limits
+        const maxSide = 4096;
+        const byPixels = Math.sqrt(maxPixels / (w * h));
+        const bySide = Math.min(maxSide / w, maxSide / h);
+        return Math.max(0.5, Math.min(preferredDpr, byPixels, bySide));
+    }
+
     async function renderCurrentSpread() {
         const stage = document.getElementById('ep-stage');
         const spread = document.getElementById('ep-spread');
@@ -1702,8 +1728,8 @@
             const availW = Math.max(320, (stage.clientWidth || 900) - 44);
             const cssW = Math.round(Math.min(860, availW) * state.zoom);
             const minH = Math.round(cssW * 1.414);
-            const dpr = Math.min(2.0, window.devicePixelRatio || 1);
 
+            releaseSpreadCanvases(spread);
             spread.innerHTML = '';
             const wrap = document.createElement('div');
             wrap.className = 'ep-page-wrap';
@@ -1724,8 +1750,9 @@
             wrap.appendChild(inkCanvas);
             spread.appendChild(wrap);
 
-            // Size ink canvas to exact rendered sheet height
+            // Size ink canvas to exact rendered sheet height (capped for iOS Safari GPU memory)
             const realH = Math.max(minH, sheet.scrollHeight || sheet.offsetHeight || minH);
+            const dpr = getSafeCanvasDpr(cssW, realH, Math.min(2.0, window.devicePixelRatio || 1));
             wrap.style.height = `${realH}px`;
             inkCanvas.width = Math.round(cssW * dpr);
             inkCanvas.height = Math.round(realH * dpr);
@@ -1747,8 +1774,9 @@
 
         const availW = Math.max(300, (stage.clientWidth || 900) - 44);
         const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
-        const dpr = Math.min(2.2, window.devicePixelRatio || 1);
+        const preferredDpr = Math.min(2.0, window.devicePixelRatio || 1);
 
+        releaseSpreadCanvases(spread);
         spread.innerHTML = '';
         for (const pageNum of pages) {
             if (token !== state.renderToken) return;
@@ -1758,6 +1786,7 @@
             const scale = (targetPageW / baseVp.width) * state.zoom;
             const cssW = Math.round(baseVp.width * scale);
             const cssH = Math.round(baseVp.height * scale);
+            const dpr = getSafeCanvasDpr(cssW, cssH, preferredDpr);
             const renderVp = page.getViewport({ scale: scale * dpr });
 
             const wrap = document.createElement('div');
@@ -1869,6 +1898,15 @@
         let activePointerId = null;
         let currentStroke = null;
         let erasing = false;
+        let redrawRaf = 0;
+
+        const scheduleRedraw = () => {
+            if (redrawRaf) return;
+            redrawRaf = requestAnimationFrame(() => {
+                redrawRaf = 0;
+                redrawInkCanvas(canvas, pageNum);
+            });
+        };
 
         const getNormPoint = (e) => {
             const rect = canvas.getBoundingClientRect();
@@ -1878,6 +1916,28 @@
                 p: e.pressure || 0.5
             };
         };
+
+        // Cancel accidental stray dot when a second finger lands for pinch-to-zoom
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length >= 2 && activePointerId !== null) {
+                try { canvas.releasePointerCapture(activePointerId); } catch (_) {}
+                if (currentStroke && currentStroke.points.length <= 4) {
+                    const strokes = getPageStrokes(pageNum);
+                    const idx = strokes.lastIndexOf(currentStroke);
+                    if (idx !== -1) strokes.splice(idx, 1);
+                    redrawInkCanvas(canvas, pageNum);
+                }
+                activePointerId = null;
+                currentStroke = null;
+                erasing = false;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (activePointerId !== null && e.touches.length === 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
 
         canvas.addEventListener('pointerdown', (e) => {
             // In browse mode, still allow direct Apple Pencil writing!
@@ -1922,12 +1982,17 @@
             const dist = Math.hypot(pt.x - last.x, pt.y - last.y);
             if (dist < 0.0018) return;
             currentStroke.points.push(pt);
-            redrawInkCanvas(canvas, pageNum);
+            scheduleRedraw();
         });
 
         const finishPointer = (e) => {
             if (e.pointerId !== activePointerId) return;
             try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+            if (redrawRaf) {
+                cancelAnimationFrame(redrawRaf);
+                redrawRaf = 0;
+                redrawInkCanvas(canvas, pageNum);
+            }
             activePointerId = null;
             if (currentStroke || erasing) {
                 savePageStrokes(pageNum);
@@ -2049,6 +2114,7 @@
     function close() {
         state.open = false;
         setImmersive(false);
+        releaseSpreadCanvases(document.getElementById('ep-spread'));
         revokeActiveBlobUrl();
         document.getElementById('exam-paper-modal')?.classList.remove('open');
         document.body.classList.remove('modal-scroll-lock');

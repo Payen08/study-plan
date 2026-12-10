@@ -10551,7 +10551,7 @@
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
         const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
-        const BUILD_TAG = 'study-plan-2026-12-10-v9';
+        const BUILD_TAG = 'study-plan-2026-12-10-v11';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
         console.log('[studyplan]', BUILD_TAG);
 
@@ -20043,7 +20043,7 @@ ${(ctx.relevantNotes || []).length
         }
     </script>
     <script src="./study-knowledge.js?v=20260908"></script>
-    <script src="./study-exam-papers.js?v=20261210f"></script>
+    <script src="./study-exam-papers.js?v=20261210h"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
@@ -20051,6 +20051,13 @@ ${(ctx.relevantNotes || []).length
                 let swReloaded = false;
                 navigator.serviceWorker.addEventListener('controllerchange', () => {
                     if (swReloaded) return;
+                    // 正在试卷库写字或笔记编辑时，不要强制整页刷新把用户踢回首页
+                    const examOpen = !!document.getElementById('exam-paper-modal')?.classList.contains('open');
+                    const noteEditing = typeof notebookEditMode !== 'undefined' && notebookEditMode;
+                    if (examOpen || noteEditing) {
+                        if (typeof showToast === 'function') showToast('新版本已下载，下次刷新生效');
+                        return;
+                    }
                     swReloaded = true;
                     window.location.reload();
                 });
