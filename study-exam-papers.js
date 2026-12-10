@@ -42,6 +42,8 @@
         widthFactor: 0.0045,
         pencilOnly: false,
         fullscreen: true,
+        immersive: false,
+        zoomHudTimer: null,
         relinkTargetKey: null,
         activeBlobUrl: null,
         strokesByPage: new Map(), // pageNum -> Stroke[]
@@ -265,6 +267,7 @@
                 background: color-mix(in srgb, var(--accent, #006fee) 4%, var(--surface, #ffffff)) !important;
             }
             #exam-paper-modal .ep-dialog {
+                position: relative;
                 width: min(1320px, calc(100vw - 28px));
                 height: min(92vh, 920px);
                 max-width: none !important;
@@ -286,6 +289,7 @@
                 border-bottom: 1px solid var(--border, #e4e4e7);
                 background: var(--surface, #ffffff);
                 flex-shrink: 0;
+                transition: transform 0.22s ease, opacity 0.2s ease;
             }
             .ep-head-left {
                 display: flex;
@@ -597,9 +601,14 @@
                 min-height: 0;
                 overflow: auto;
                 -webkit-overflow-scrolling: touch;
+                touch-action: pan-x pan-y;
                 padding: 18px 16px 28px;
                 display: block;
                 text-align: center;
+            }
+            .ep-stage.ep-dragging,
+            .ep-stage.ep-dragging .ep-ink-canvas {
+                cursor: grabbing !important;
             }
             .ep-spread {
                 display: inline-flex;
@@ -646,7 +655,7 @@
                 inset: 0;
                 width: 100%;
                 height: 100%;
-                touch-action: auto;
+                touch-action: pan-x pan-y;
                 cursor: grab;
             }
             .ep-viewer.drawing-active .ep-ink-canvas {
@@ -678,6 +687,63 @@
                 background: var(--surface, #ffffff);
                 border-top: 1px solid var(--border, #e4e4e7);
                 flex-shrink: 0;
+                transition: transform 0.22s ease, opacity 0.2s ease;
+            }
+            #exam-paper-modal.ep-immersive .ep-header {
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                z-index: 20;
+                transform: translateY(-105%);
+                opacity: 0;
+                pointer-events: none;
+            }
+            #exam-paper-modal.ep-immersive .ep-footer {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                z-index: 20;
+                transform: translateY(105%);
+                opacity: 0;
+                pointer-events: none;
+            }
+            #exam-paper-modal.ep-immersive .ep-stage {
+                padding-top: calc(14px + env(safe-area-inset-top, 0px));
+                padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+            }
+            .ep-spread.ep-zooming {
+                transform-origin: center top;
+                will-change: transform;
+            }
+            .ep-zoom-hud {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%) scale(0.94);
+                z-index: 30;
+                padding: 8px 16px;
+                border-radius: 999px;
+                background: rgba(15, 23, 42, 0.78);
+                color: #ffffff;
+                font-size: 14px;
+                font-weight: 700;
+                letter-spacing: 0.02em;
+                pointer-events: none;
+                opacity: 0;
+                transition: opacity 0.16s ease, transform 0.16s ease;
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+            }
+            .ep-zoom-hud.show {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+            #ep-zoom-label {
+                cursor: pointer;
+                user-select: none;
+                -webkit-user-select: none;
             }
             .ep-dock-center {
                 flex: 1;
@@ -788,7 +854,6 @@
 
                 <!-- Library View -->
                 <div id="ep-library-view" class="ep-library">
-                    <div id="ep-subject-filters" class="ep-filter-row"></div>
                     <div class="ep-toolbar">
                         <input type="text" id="ep-search-input" class="ep-search" placeholder="搜索试卷名称或科目…">
                         <input type="file" id="ep-file-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
@@ -800,10 +865,11 @@
                 </div>
 
                 <!-- Viewer View -->
-                <div id="ep-viewer-view" class="ep-viewer" hidden>
+                <div id="ep-viewer-view" class="ep-viewer" hidden style="position:relative;">
                     <div id="ep-stage" class="ep-stage">
                         <div id="ep-spread" class="ep-spread"></div>
                     </div>
+                    <div id="ep-zoom-hud" class="ep-zoom-hud" aria-live="polite">100%</div>
                     <div class="ep-footer">
                         <div class="ep-page-nav">
                             <button type="button" id="ep-prev-btn" class="ep-icon-btn" title="上一页"><i class="fas fa-chevron-left"></i></button>
@@ -835,7 +901,7 @@
                         </div>
                         <div class="ep-page-nav">
                             <button type="button" id="ep-zoom-out-btn" class="ep-icon-btn" title="缩小"><i class="fas fa-minus"></i></button>
-                            <span id="ep-zoom-label" class="ep-badge">100%</span>
+                            <span id="ep-zoom-label" class="ep-badge" title="点击重置为 100%">100%</span>
                             <button type="button" id="ep-zoom-in-btn" class="ep-icon-btn" title="放大"><i class="fas fa-plus"></i></button>
                         </div>
                     </div>
@@ -954,6 +1020,233 @@
         document.getElementById('ep-next-btn').addEventListener('click', () => stepPage(1));
         document.getElementById('ep-zoom-out-btn').addEventListener('click', () => adjustZoom(-0.15));
         document.getElementById('ep-zoom-in-btn').addEventListener('click', () => adjustZoom(0.15));
+        document.getElementById('ep-zoom-label').addEventListener('click', () => setZoom(1.0));
+
+        // Immersive tap-to-toggle toolbars, double-tap zoom, mouse drag-pan,
+        // touch pinch-to-zoom, Safari gesturestart/change (iOS & macOS Safari) & Ctrl/Cmd+wheel zoom
+        const stageEl = document.getElementById('ep-stage');
+        const spreadEl = document.getElementById('ep-spread');
+        let tapStart = null;
+        let lastTap = null;
+        let singleTapTimer = null;
+        let dragPanState = null;
+        let pinchState = null;
+        let gestureState = null;
+        let lastPinchEndAt = 0;
+        let wheelTargetZoom = null;
+        let wheelCommitTimer = null;
+
+        const getTouchDistance = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+        stageEl.addEventListener('pointerdown', (e) => {
+            if (!state.open || state.step !== 'viewer') return;
+            if (e.button && e.button !== 0) return;
+            if (e.target?.closest?.('button, a, input, textarea, select')) return;
+            if (pinchState || gestureState) {
+                tapStart = null;
+                dragPanState = null;
+                return;
+            }
+            tapStart = {
+                pointerId: e.pointerId,
+                pointerType: e.pointerType,
+                x: e.clientX,
+                y: e.clientY,
+                scrollLeft: stageEl.scrollLeft,
+                scrollTop: stageEl.scrollTop,
+                time: Date.now()
+            };
+            // Mouse drag-to-pan in browse mode
+            if (e.pointerType === 'mouse' && state.tool === 'browse') {
+                dragPanState = {
+                    pointerId: e.pointerId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    startScrollLeft: stageEl.scrollLeft,
+                    startScrollTop: stageEl.scrollTop,
+                    moved: false
+                };
+            }
+        });
+
+        stageEl.addEventListener('pointermove', (e) => {
+            if (!dragPanState || dragPanState.pointerId !== e.pointerId) return;
+            const dx = e.clientX - dragPanState.startX;
+            const dy = e.clientY - dragPanState.startY;
+            if (!dragPanState.moved && Math.hypot(dx, dy) > 5) {
+                dragPanState.moved = true;
+                stageEl.classList.add('ep-dragging');
+            }
+            if (dragPanState.moved) {
+                stageEl.scrollLeft = dragPanState.startScrollLeft - dx;
+                stageEl.scrollTop = dragPanState.startScrollTop - dy;
+            }
+        });
+
+        const endMouseDrag = (e) => {
+            if (dragPanState && (!e || dragPanState.pointerId === e.pointerId)) {
+                dragPanState = null;
+                stageEl.classList.remove('ep-dragging');
+            }
+        };
+
+        stageEl.addEventListener('pointerup', (e) => {
+            endMouseDrag(e);
+            if (!tapStart || tapStart.pointerId !== e.pointerId) return;
+            const start = tapStart;
+            tapStart = null;
+            if (!state.open || state.step !== 'viewer') return;
+            if (pinchState || gestureState || Date.now() - lastPinchEndAt < 350) return;
+            const isPen = start.pointerType === 'pen';
+            const effectiveTool = (state.tool === 'browse' && isPen)
+                ? 'pen'
+                : (state.pencilOnly && !isPen ? 'browse' : state.tool);
+            if (effectiveTool !== 'browse') return;
+            if (Date.now() - start.time > 360) return;
+            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
+            if (Math.abs(stageEl.scrollLeft - start.scrollLeft) > 6 || Math.abs(stageEl.scrollTop - start.scrollTop) > 6) return;
+
+            const now = Date.now();
+            if (lastTap && (now - lastTap.time) < 260 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 28) {
+                clearTimeout(singleTapTimer);
+                singleTapTimer = null;
+                lastTap = null;
+                setZoom(state.zoom > 1.15 ? 1.0 : 1.6);
+                return;
+            }
+            lastTap = { x: e.clientX, y: e.clientY, time: now };
+            clearTimeout(singleTapTimer);
+            singleTapTimer = setTimeout(() => {
+                singleTapTimer = null;
+                if (state.open && state.step === 'viewer') {
+                    setImmersive(!state.immersive);
+                }
+            }, 250);
+        });
+
+        stageEl.addEventListener('pointercancel', (e) => {
+            endMouseDrag(e);
+            tapStart = null;
+        });
+
+        stageEl.addEventListener('touchstart', (e) => {
+            if (!state.open || state.step !== 'viewer') return;
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                clearTimeout(singleTapTimer);
+                singleTapTimer = null;
+                tapStart = null;
+                lastTap = null;
+                endMouseDrag();
+                const dist = getTouchDistance(e.touches[0], e.touches[1]);
+                if (dist > 10) {
+                    pinchState = { startDist: dist, startZoom: state.zoom, currentZoom: state.zoom };
+                    spreadEl?.classList.add('ep-zooming');
+                }
+            }
+        }, { passive: false });
+
+        stageEl.addEventListener('touchmove', (e) => {
+            if (!pinchState || e.touches.length !== 2) return;
+            e.preventDefault();
+            const dist = getTouchDistance(e.touches[0], e.touches[1]);
+            const ratio = dist / pinchState.startDist;
+            const nextZoom = clampZoom(pinchState.startZoom * ratio);
+            pinchState.currentZoom = nextZoom;
+            const visualScale = nextZoom / pinchState.startZoom;
+            if (spreadEl) spreadEl.style.transform = `scale(${visualScale.toFixed(4)})`;
+            const zoomLabel = document.getElementById('ep-zoom-label');
+            if (zoomLabel) zoomLabel.textContent = `${Math.round(nextZoom * 100)}%`;
+            showZoomHud(nextZoom);
+        }, { passive: false });
+
+        const finishPinch = (e) => {
+            if (!pinchState || e.touches.length >= 2) return;
+            const finalZoom = pinchState.currentZoom;
+            pinchState = null;
+            lastPinchEndAt = Date.now();
+            if (spreadEl) {
+                spreadEl.style.transform = '';
+                spreadEl.classList.remove('ep-zooming');
+            }
+            if (Math.abs(finalZoom - state.zoom) >= 0.02) {
+                setZoom(finalZoom);
+            } else {
+                const zoomLabel = document.getElementById('ep-zoom-label');
+                if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+            }
+        };
+        stageEl.addEventListener('touchend', finishPinch, { passive: true });
+        stageEl.addEventListener('touchcancel', finishPinch, { passive: true });
+
+        // Safari (iOS / iPadOS / macOS Trackpad) native gesture events
+        stageEl.addEventListener('gesturestart', (e) => {
+            if (!state.open || state.step !== 'viewer') return;
+            e.preventDefault();
+            clearTimeout(singleTapTimer);
+            singleTapTimer = null;
+            tapStart = null;
+            lastTap = null;
+            if (!pinchState) {
+                gestureState = { startZoom: state.zoom, currentZoom: state.zoom };
+                spreadEl?.classList.add('ep-zooming');
+            }
+        }, { passive: false });
+
+        stageEl.addEventListener('gesturechange', (e) => {
+            if (!state.open || state.step !== 'viewer') return;
+            e.preventDefault();
+            if (pinchState || !gestureState) return;
+            const nextZoom = clampZoom(gestureState.startZoom * (e.scale || 1));
+            gestureState.currentZoom = nextZoom;
+            const visualScale = nextZoom / gestureState.startZoom;
+            if (spreadEl) spreadEl.style.transform = `scale(${visualScale.toFixed(4)})`;
+            const zoomLabel = document.getElementById('ep-zoom-label');
+            if (zoomLabel) zoomLabel.textContent = `${Math.round(nextZoom * 100)}%`;
+            showZoomHud(nextZoom);
+        }, { passive: false });
+
+        stageEl.addEventListener('gestureend', (e) => {
+            if (!state.open || state.step !== 'viewer') return;
+            e.preventDefault();
+            if (!gestureState) return;
+            const finalZoom = gestureState.currentZoom;
+            gestureState = null;
+            lastPinchEndAt = Date.now();
+            if (spreadEl) {
+                spreadEl.style.transform = '';
+                spreadEl.classList.remove('ep-zooming');
+            }
+            if (!pinchState && Math.abs(finalZoom - state.zoom) >= 0.02) {
+                setZoom(finalZoom);
+            }
+        }, { passive: false });
+
+        stageEl.addEventListener('wheel', (e) => {
+            if (!state.open || state.step !== 'viewer') return;
+            if (!e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            const base = wheelTargetZoom === null ? state.zoom : wheelTargetZoom;
+            const factor = Math.exp(-e.deltaY * 0.004);
+            wheelTargetZoom = clampZoom(base * factor);
+            if (spreadEl) {
+                spreadEl.classList.add('ep-zooming');
+                spreadEl.style.transform = `scale(${(wheelTargetZoom / state.zoom).toFixed(4)})`;
+            }
+            const zoomLabel = document.getElementById('ep-zoom-label');
+            if (zoomLabel) zoomLabel.textContent = `${Math.round(wheelTargetZoom * 100)}%`;
+            showZoomHud(wheelTargetZoom);
+            clearTimeout(wheelCommitTimer);
+            wheelCommitTimer = setTimeout(() => {
+                const target = wheelTargetZoom;
+                wheelTargetZoom = null;
+                if (spreadEl) {
+                    spreadEl.style.transform = '';
+                    spreadEl.classList.remove('ep-zooming');
+                }
+                if (target !== null) setZoom(target);
+            }, 120);
+        }, { passive: false });
 
         let resizeTimer = null;
         const handleResize = () => {
@@ -969,9 +1262,21 @@
         document.addEventListener('keydown', (e) => {
             if (!state.open || state.step !== 'viewer') return;
             if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-            if (e.key === 'ArrowLeft') stepPage(-1);
+            if (e.key === 'Escape' && state.immersive) {
+                e.preventDefault();
+                setImmersive(false);
+            } else if (e.key === 'ArrowLeft') stepPage(-1);
             else if (e.key === 'ArrowRight') stepPage(1);
-            else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+            else if (e.key === '+' || e.key === '=') {
+                e.preventDefault();
+                adjustZoom(0.15);
+            } else if (e.key === '-' || e.key === '_') {
+                e.preventDefault();
+                adjustZoom(-0.15);
+            } else if (e.key === '0') {
+                e.preventDefault();
+                setZoom(1.0);
+            } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
                 e.preventDefault();
                 if (e.shiftKey) redoCurrentPage();
                 else undoCurrentPage();
@@ -1172,6 +1477,7 @@
 
     function showLibrary() {
         state.step = 'library';
+        setImmersive(false);
         if (state.pdfDoc) {
             try { state.pdfDoc.destroy(); } catch (_) {}
             state.pdfDoc = null;
@@ -1199,6 +1505,7 @@
         }
         revokeActiveBlobUrl();
         state.step = 'viewer';
+        setImmersive(false);
         state.activePaper = paper;
         const paperKey = paper.paperKey || normalizePaperKey(paper.title);
         paper.paperKey = paperKey;
@@ -1321,11 +1628,54 @@
         renderCurrentSpread();
     }
 
-    function adjustZoom(delta) {
-        const next = Math.round(Math.min(2.2, Math.max(0.6, state.zoom + delta)) * 100) / 100;
+    const ZOOM_MIN = 0.5;
+    const ZOOM_MAX = 3.0;
+
+    function clampZoom(value) {
+        return Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)) * 100) / 100;
+    }
+
+    function setImmersive(enabled) {
+        const next = state.step === 'viewer' ? !!enabled : false;
+        state.immersive = next;
+        const modal = document.getElementById('exam-paper-modal');
+        if (modal) modal.classList.toggle('ep-immersive', next);
+    }
+
+    function showZoomHud(zoomValue) {
+        const hud = document.getElementById('ep-zoom-hud');
+        if (!hud) return;
+        hud.textContent = `${Math.round(zoomValue * 100)}%`;
+        hud.classList.add('show');
+        clearTimeout(state.zoomHudTimer);
+        state.zoomHudTimer = setTimeout(() => {
+            hud.classList.remove('show');
+        }, 900);
+    }
+
+    async function setZoom(targetZoom, options = {}) {
+        const next = clampZoom(targetZoom);
+        const zoomLabel = document.getElementById('ep-zoom-label');
+        if (zoomLabel) zoomLabel.textContent = `${Math.round(next * 100)}%`;
+        showZoomHud(next);
         if (next === state.zoom) return;
+        const stage = document.getElementById('ep-stage');
+        const prevScrollW = stage ? stage.scrollWidth : 0;
+        const prevScrollH = stage ? stage.scrollHeight : 0;
+        const centerRatioX = (stage && prevScrollW > 0) ? (stage.scrollLeft + stage.clientWidth / 2) / prevScrollW : 0.5;
+        const centerRatioY = (stage && prevScrollH > 0) ? (stage.scrollTop + stage.clientHeight / 2) / prevScrollH : 0;
         state.zoom = next;
-        renderCurrentSpread();
+        await renderCurrentSpread();
+        if (stage && !options.skipScrollRestore) {
+            const nextScrollW = stage.scrollWidth;
+            const nextScrollH = stage.scrollHeight;
+            stage.scrollLeft = Math.max(0, Math.round(centerRatioX * nextScrollW - stage.clientWidth / 2));
+            stage.scrollTop = Math.max(0, Math.round(centerRatioY * nextScrollH - stage.clientHeight / 2));
+        }
+    }
+
+    function adjustZoom(delta) {
+        setZoom(state.zoom + delta);
     }
 
     function persistActivePaperMeta() {
@@ -1698,6 +2048,7 @@
 
     function close() {
         state.open = false;
+        setImmersive(false);
         revokeActiveBlobUrl();
         document.getElementById('exam-paper-modal')?.classList.remove('open');
         document.body.classList.remove('modal-scroll-lock');

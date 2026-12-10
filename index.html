@@ -6604,6 +6604,8 @@
             padding: 1px 2px;
             cursor: pointer;
             color: inherit;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
             transition: filter 0.15s ease;
         }
 
@@ -6637,6 +6639,15 @@
             box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.22), 0 2px 8px -2px rgba(15, 23, 42, 0.06);
             backdrop-filter: blur(18px) saturate(1.4);
             -webkit-backdrop-filter: blur(18px) saturate(1.4);
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        .nb-selection-toolbar button,
+        .nb-annotation-popover button {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .nb-selection-toolbar.open { display: flex; }
@@ -6707,6 +6718,28 @@
             border: 1px solid color-mix(in srgb, var(--foreground, #18181b) 8%, transparent);
             background: var(--surface, #fff);
             box-shadow: 0 24px 56px -16px rgba(15, 23, 42, 0.22), 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        @media (pointer: coarse), (max-width: 768px) {
+            .nb-selection-toolbar {
+                gap: 10px;
+                padding: 8px 14px;
+            }
+            .nb-selection-toolbar .nb-hl-dot,
+            .nb-annotation-popover .nb-hl-dot {
+                width: 26px !important;
+                height: 26px !important;
+                min-width: 26px !important;
+                min-height: 26px !important;
+                flex: 0 0 26px !important;
+            }
+            .nb-sel-action {
+                font-size: 13.5px;
+                padding: 7px 11px;
+            }
         }
 
         .nb-annotation-popover.open { display: flex; }
@@ -6743,6 +6776,8 @@
             resize: none !important;
             outline: none !important;
             box-shadow: none !important;
+            user-select: text;
+            -webkit-user-select: text;
             transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
         }
 
@@ -10466,7 +10501,7 @@
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
         const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
-        const BUILD_TAG = 'study-plan-2026-12-10-v3';
+        const BUILD_TAG = 'study-plan-2026-12-10-v6';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
         console.log('[studyplan]', BUILD_TAG);
 
@@ -14158,21 +14193,44 @@
             });
         }
 
-        function positionFloatingBox(el, rect, preferAbove = true) {
+        function isNotebookTouchDevice() {
+            return typeof window !== 'undefined' && (
+                !!window.matchMedia?.('(pointer: coarse)')?.matches ||
+                (typeof isNotebookMobile === 'function' && isNotebookMobile())
+            );
+        }
+
+        function positionFloatingBox(el, rect, preferAbove = true, mobilePlacement = null) {
             if (!el) return;
-            const vw = window.innerWidth || 1024;
-            const vh = window.innerHeight || 768;
+            const vv = window.visualViewport;
+            const vw = vv?.width || window.innerWidth || 1024;
+            const vh = vv?.height || window.innerHeight || 768;
+            const vTop = vv?.offsetTop || 0;
+            const vLeft = vv?.offsetLeft || 0;
             el.style.visibility = 'hidden';
             el.classList.add('open');
             const w = el.offsetWidth || 260;
             const h = el.offsetHeight || 44;
-            let left = rect ? (rect.left + rect.width / 2 - w / 2) : (vw - w) / 2;
-            left = Math.max(12, Math.min(vw - w - 12, left));
-            let top = rect
-                ? (preferAbove ? rect.top - h - 10 : rect.bottom + 10)
-                : Math.max(80, vh * 0.25);
-            if (top < 12) top = rect ? Math.min(vh - h - 12, rect.bottom + 10) : 12;
-            if (top + h > vh - 12) top = Math.max(12, vh - h - 12);
+            let left;
+            let top;
+            if (isNotebookTouchDevice() && mobilePlacement === 'bottom') {
+                const ttsBar = document.getElementById('nb-tts-bar');
+                const ttsOpen = !!ttsBar?.classList.contains('open');
+                const bottomGap = ttsOpen ? (ttsBar.offsetHeight || 56) + 24 : 22;
+                left = vLeft + Math.max(12, Math.min(vw - w - 12, (vw - w) / 2));
+                top = vTop + Math.max(12, vh - h - bottomGap);
+            } else if (isNotebookTouchDevice() && mobilePlacement === 'upper') {
+                left = vLeft + Math.max(12, Math.min(vw - w - 12, (vw - w) / 2));
+                top = vTop + Math.max(56, Math.min(vh - h - 16, vh * 0.14));
+            } else {
+                left = rect ? (rect.left + rect.width / 2 - w / 2) : (vw - w) / 2;
+                left = Math.max(12, Math.min(vw - w - 12, left));
+                top = rect
+                    ? (preferAbove ? rect.top - h - 10 : rect.bottom + 10)
+                    : Math.max(80, vh * 0.25);
+                if (top < 12) top = rect ? Math.min(vh - h - 12, rect.bottom + 10) : 12;
+                if (top + h > vh - 12) top = Math.max(12, vh - h - 12);
+            }
             el.style.left = `${Math.round(left)}px`;
             el.style.top = `${Math.round(top)}px`;
             el.style.visibility = 'visible';
@@ -14226,7 +14284,7 @@
             }
             notebookPendingSelection = captured;
             document.getElementById('nb-annotation-popover')?.classList.remove('open');
-            positionFloatingBox(toolbar, captured.rect, true);
+            positionFloatingBox(toolbar, captured.rect, true, 'bottom');
         }
 
         function createOrUpdateSelectionAnnotation(color, openPopover = false) {
@@ -14307,7 +14365,7 @@
                 dot.classList.toggle('active', dot.dataset.color === (ann.color || 'yellow'));
             });
             if (textarea) textarea.value = ann.note || '';
-            positionFloatingBox(pop, rect, false);
+            positionFloatingBox(pop, rect, false, 'upper');
             setTimeout(() => textarea?.focus(), 0);
         }
 
@@ -15404,6 +15462,14 @@
             });
             notebookEditor?.addEventListener?.('mouseup', () => setTimeout(updateNotebookSelectionToolbar, 40));
             notebookEditor?.addEventListener?.('touchend', () => setTimeout(updateNotebookSelectionToolbar, 220));
+            notebookEditor?.addEventListener?.('contextmenu', (e) => {
+                if (!notebookEditMode && isNotebookTouchDevice()) {
+                    e.preventDefault();
+                }
+            });
+            const nbSelToolbar = document.getElementById('nb-selection-toolbar');
+            nbSelToolbar?.addEventListener?.('mousedown', (e) => e.preventDefault());
+            nbSelToolbar?.addEventListener?.('contextmenu', (e) => e.preventDefault());
             notebookEditor?.addEventListener?.('click', (e) => {
                 if (notebookEditMode) return;
                 const sel = window.getSelection?.();
@@ -19923,7 +19989,7 @@ ${(ctx.relevantNotes || []).length
         }
     </script>
     <script src="./study-knowledge.js?v=20260908"></script>
-    <script src="./study-exam-papers.js?v=20261210d"></script>
+    <script src="./study-exam-papers.js?v=20261210f"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
