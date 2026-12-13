@@ -1204,15 +1204,22 @@
         });
 
         let multiTapState = null; // 2-finger tap = Undo, 3-finger tap = Redo
+        let multiTapBlocked = false; // blocked if stylus/palm/4+ fingers appear in this touch sequence
         let swipeState = null;    // horizontal swipe to turn page
 
         stageEl.addEventListener('touchstart', (e) => {
             if (!state.open || state.step !== 'viewer') return;
+            const touchesArr = Array.from(e.touches);
+            const hasStylus = touchesArr.some(t => t?.touchType === 'stylus');
+            const hasPalm = touchesArr.some(t => (t?.radiusX || 0) > 24 || (t?.radiusY || 0) > 24);
+            if (hasStylus || hasPalm || state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 500 || e.touches.length > 3) {
+                multiTapState = null;
+                multiTapBlocked = true;
+            }
             // Track 1-finger swipe-to-turn-page when not drawing and zoom <= 1.05
             if (e.touches.length === 1) {
                 const t = e.touches[0];
-                const isStylus = t?.touchType === 'stylus';
-                if (!isStylus && state.zoom <= 1.05 && (state.tool === 'browse' || state.pencilOnly)) {
+                if (!hasStylus && !hasPalm && state.zoom <= 1.05 && (state.tool === 'browse' || state.pencilOnly)) {
                     swipeState = {
                         startX: t.clientX,
                         startY: t.clientY,
@@ -1225,14 +1232,14 @@
             } else {
                 swipeState = null;
             }
-            // Track 2-finger / 3-finger tap (Undo / Redo)
-            if (e.touches.length === 2 || e.touches.length === 3) {
-                const pts = Array.from(e.touches).map(t => ({ x: t.clientX, y: t.clientY }));
+            // Track genuine 2-finger / 3-finger fingertip tap (Undo / Redo)
+            if (!multiTapBlocked && (e.touches.length === 2 || e.touches.length === 3)) {
+                const pts = touchesArr.map(t => ({ x: t.clientX, y: t.clientY }));
                 multiTapState = {
                     count: Math.max(multiTapState?.count || 0, e.touches.length),
                     startTime: multiTapState?.startTime || Date.now(),
                     startPts: pts,
-                    moved: false
+                    moved: multiTapState?.moved || false
                 };
             }
             if (e.touches.length === 2) {
@@ -1291,40 +1298,47 @@
         }, { passive: false });
 
         const finishPinch = (e) => {
-            // Evaluate 2-finger tap (Undo) / 3-finger tap (Redo) once all fingers lift
-            if (multiTapState && e.touches.length === 0) {
-                const elapsed = Date.now() - multiTapState.startTime;
-                const count = multiTapState.count;
-                const moved = multiTapState.moved;
+            const isCancel = e.type === 'touchcancel';
+            if (isCancel) {
                 multiTapState = null;
-                if (!moved && elapsed < 280) {
-                    if (count === 2) {
-                        undoCurrentPage();
-                        showZoomHud('已撤销');
-                    } else if (count >= 3) {
-                        redoCurrentPage();
-                        showZoomHud('已重做');
+                swipeState = null;
+                if (e.touches.length === 0) multiTapBlocked = false;
+            } else if (e.touches.length === 0) {
+                const blocked = multiTapBlocked;
+                multiTapBlocked = false;
+                // Evaluate 2-finger tap (Undo) / 3-finger tap (Redo) once all fingers lift cleanly
+                if (multiTapState) {
+                    const elapsed = Date.now() - multiTapState.startTime;
+                    const count = multiTapState.count;
+                    const moved = multiTapState.moved;
+                    multiTapState = null;
+                    if (!blocked && !moved && elapsed < 240 && state.activePenCount === 0 && Date.now() - state.lastPenUpAt >= 500) {
+                        if (count === 2) {
+                            if (undoCurrentPage()) showZoomHud('已撤销');
+                        } else if (count === 3) {
+                            if (redoCurrentPage()) showZoomHud('已重做');
+                        }
                     }
                 }
-            }
-            // Evaluate 1-finger horizontal swipe to turn page
-            if (swipeState && e.touches.length === 0 && e.changedTouches?.[0]) {
-                const t = e.changedTouches[0];
-                const dx = t.clientX - swipeState.startX;
-                const dy = t.clientY - swipeState.startY;
-                const dt = Date.now() - swipeState.time;
-                swipeState = null;
-                if (dt < 460 && Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-                    const total = getTotalPages();
-                    const visible = getVisiblePages();
-                    if (dx < 0) {
-                        if (visible[visible.length - 1] < total) {
-                            stepPage(1);
-                        } else if (state.activePaper?.fileKind === 'board') {
-                            addWhiteboardPage();
+                // Evaluate 1-finger horizontal swipe to turn page
+                if (swipeState && e.changedTouches?.[0]) {
+                    const t = e.changedTouches[0];
+                    const dx = t.clientX - swipeState.startX;
+                    const dy = t.clientY - swipeState.startY;
+                    const dt = Date.now() - swipeState.time;
+                    swipeState = null;
+                    if (!blocked && dt < 460 && Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+                        const total = getTotalPages();
+                        const visible = getVisiblePages();
+                        if (dx < 0) {
+                            if (visible[visible.length - 1] < total) {
+                                stepPage(1);
+                            } else if (state.activePaper?.fileKind === 'board') {
+                                addWhiteboardPage();
+                            }
+                        } else if (dx > 0 && visible[0] > 1) {
+                            stepPage(-1);
                         }
-                    } else if (dx > 0 && visible[0] > 1) {
-                        stepPage(-1);
                     }
                 }
             }
@@ -2467,9 +2481,10 @@
                 if (canvas) redrawInkCanvas(canvas, p);
                 savePageStrokes(p);
                 syncHistoryButtons();
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     function redoCurrentPage() {
@@ -2488,9 +2503,10 @@
                 if (canvas) redrawInkCanvas(canvas, p);
                 savePageStrokes(p);
                 syncHistoryButtons();
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     function clearCurrentPageStrokes() {
