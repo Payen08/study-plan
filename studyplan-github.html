@@ -13248,7 +13248,7 @@
                 title,
                 format: 'markdown',
                 markdown: md,
-                html: typeof window.StudyMarkdown?.renderMarkdown === 'function' ? window.StudyMarkdown.renderMarkdown(md) : ''
+                html: typeof window.StudyMarkdown?.render === 'function' ? window.StudyMarkdown.render(md) : ''
             });
             save();
             showToast(`✅ 已保存「${entry.word}」到 ${englishCategory.name} 笔记`);
@@ -18261,12 +18261,8 @@
             const text = String(rawText || '').trim();
             if (!text) return '';
             try {
-                if (typeof window.StudyMarkdown?.renderMarkdown === 'function') {
-                    const html = window.StudyMarkdown.renderMarkdown(text);
-                    if (typeof window.DOMPurify?.sanitize === 'function') {
-                        return window.DOMPurify.sanitize(html);
-                    }
-                    return html;
+                if (typeof window.StudyMarkdown?.render === 'function') {
+                    return window.StudyMarkdown.render(text);
                 }
             } catch (_) {}
             return escapeHtml(text).replace(/\n/g, '<br>');
@@ -20634,6 +20630,28 @@ ${(ctx.relevantNotes || []).length
             padding: 4px 10px !important;
             border-left: 3px solid var(--accent, #006fee);
             color: var(--muted, #52525b);
+        }
+        #ai-buddy-messages .ai-md-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0 !important;
+            font-size: 13px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--border, #e4e4e7);
+        }
+        #ai-buddy-messages .ai-md-body th,
+        #ai-buddy-messages .ai-md-body td {
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--border, #e4e4e7);
+            text-align: left;
+        }
+        #ai-buddy-messages .ai-md-body th {
+            background: rgba(15, 23, 42, 0.04);
+            font-weight: 700;
+        }
+        body.dark-mode #ai-buddy-messages .ai-md-body th {
+            background: rgba(255, 255, 255, 0.05);
         }
         #ai-buddy-panel .ai-quick-row {
             padding: 8px 18px 6px !important;
