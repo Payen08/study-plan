@@ -18097,13 +18097,24 @@
 
         function getAiModelConfig() {
             const buddy = ensureAiBuddyState();
-            const preset = ['flash', 'pro'].includes(buddy.modelPreset) ? buddy.modelPreset : 'flash';
-            const models = buddy.models || {};
+            const isLocal = buddy.connectionMode === 'local';
+            const preset = (!isLocal && buddy.modelPreset === 'pro') ? 'pro' : 'flash';
+            const drawerOpen = document.getElementById('ai-profile-drawer')?.classList.contains('open');
+            let model = '';
+            if (drawerOpen) {
+                const formId = preset === 'pro' ? 'ai-profile-model-pro' : 'ai-profile-model-flash';
+                model = (document.getElementById(formId)?.value || '').trim();
+            }
+            if (!model) {
+                const conns = ensureAiConnectionProfiles(buddy);
+                const slot = conns[isLocal ? 'local' : 'cloud'];
+                model = (slot?.[preset] || buddy.models?.[preset] || DEFAULT_AI_BUDDY.models[preset] || '').trim();
+            }
             return {
                 preset,
-                label: preset === 'pro' ? 'Pro' : 'Flash',
-                model: (models[preset] || DEFAULT_AI_BUDDY.models[preset]).trim(),
-                thinking: buddy.thinkingMode === 'enabled' ? 'enabled' : 'disabled'
+                label: isLocal ? (model || '本地模型') : (preset === 'pro' ? 'Pro' : 'Flash'),
+                model,
+                thinking: (!isLocal && buddy.thinkingMode === 'enabled') ? 'enabled' : 'disabled'
             };
         }
 
