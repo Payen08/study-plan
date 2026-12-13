@@ -24,6 +24,292 @@ const ALLOWED_VOICES = new Set([
   "en-GB-RyanNeural",
 ]);
 
+const MALE_VOICES = new Set([
+  "zh-CN-YunxiNeural",
+  "zh-CN-YunyangNeural",
+  "zh-CN-YunjianNeural",
+  "zh-CN-YunxiaNeural",
+  "en-US-AndrewMultilingualNeural",
+  "en-US-BrianMultilingualNeural",
+  "en-US-GuyNeural",
+  "en-GB-RyanNeural",
+]);
+
+function pickEnglishVoice(baseVoice: string): string {
+  if (/^en-/i.test(baseVoice)) return baseVoice;
+  return MALE_VOICES.has(baseVoice)
+    ? "en-US-AndrewMultilingualNeural"
+    : "en-US-AvaMultilingualNeural";
+}
+
+function hasSpokenContent(text: string): boolean {
+  return /[\u4e00-\u9fffA-Za-z0-9]/.test(text);
+}
+
+interface SpeechSpan {
+  text: string;
+  voice: string;
+}
+
+function splitMixedLanguageSpans(text: string, baseVoice: string): SpeechSpan[] {
+  const cleaned = text.trim();
+  if (!cleaned) return [];
+  if (/^en-/i.test(baseVoice)) {
+    return [{ text: cleaned, voice: baseVoice }];
+  }
+  const enVoice = pickEnglishVoice(baseVoice);
+  const cjkCount = (cleaned.match(/[\u4e00-\u9fff]/g) || []).length;
+  const latinCount = (cleaned.match(/[A-Za-z]/g) || []).length;
+
+  // 1. 纯英文 / 英文为主：直接整段切换为母语级美音（女声 Ava，男声 Andrew）
+  if (latinCount >= 3 && (cjkCount === 0 || (cjkCount <= 2 && latinCount >= 16))) {
+    return [{ text: cleaned, voice: enVoice }];
+  }
+  // 2. 纯中文或仅含极短单字母标号（如 A. / B.）：直接单段合成
+  if (latinCount < 3) {
+    return [{ text: cleaned, voice: baseVoice }];
+  }
+
+  // 3. 中英混排：自动拆成中文段 + 英文短语
+  const enPhraseRe = /[A-Za-z][A-Za-z0-9'’\-/.+&#]*(?:[\s,;:!?&/\-+()]*[A-Za-z0-9][A-Za-z0-9'’\-/.+&#]*)*/g;
+  const rawSpans: Array<{ text: string; lang: "zh" | "en" }> = [];
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = enPhraseRe.exec(cleaned)) !== null) {
+    const start = match.index;
+    const phrase = match[0];
+    const phraseLatin = (phrase.match(/[A-Za-z]/g) || []).length;
+    if (phraseLatin < 3) continue;
+    if (start > cursor) {
+      rawSpans.push({ text: cleaned.slice(cursor, start), lang: "zh" });
+    }
+    rawSpans.push({ text: phrase, lang: "en" });
+    cursor = start + phrase.length;
+  }
+  if (cursor < cleaned.length) {
+    rawSpans.push({ text: cleaned.slice(cursor), lang: "zh" });
+  }
+  if (!rawSpans.length) {
+    return [{ text: cleaned, voice: baseVoice }];
+  }
+
+  // 合并纯标点/空白片段到相邻有效语音段，避免空音频报错
+  const merged: Array<{ text: string; lang: "zh" | "en" }> = [];
+  for (const span of rawSpans) {
+    if (!hasSpokenContent(span.text)) {
+      if (merged.length) {
+        merged[merged.length - 1].text += span.text;
+      } else {
+        merged.push({ text: span.text, lang: span.lang });
+      }
+      continue;
+    }
+    if (merged.length && (!hasSpokenContent(merged[merged.length - 1].text) || merged[merged.length - 1].lang === span.lang)) {
+      merged[merged.length - 1].text += span.text;
+      merged[merged.length - 1].lang = span.lang;
+    } else {
+      merged.push({ text: span.text, lang: span.lang });
+    }
+  }
+
+  const finalSpans = merged
+    .map((s) => ({ text: s.text.trim(), voice: s.lang === "en" ? enVoice : baseVoice }))
+    .filter((s) => hasSpokenContent(s.text));
+
+  if (!finalSpans.length) return [{ text: cleaned, voice: baseVoice }];
+  return finalSpans;
+}
+
+const MPEG1_L3_BITRATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+const MPEG2_L3_BITRATES = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+const MPEG_SAMPLE_RATES: Record<number, number[]> = {
+  3: [44100, 48000, 32000, 0], // MPEG 1
+  2: [22050, 24000, 16000, 0], // MPEG 2
+  0: [11025, 12000, 8000, 0],  // MPEG 2.5
+};
+
+interface Mp3Frame {
+  start: number;
+  end: number;
+  durMs: number;
+}
+
+function parseMp3Frames(bytes: Uint8Array): Mp3Frame[] {
+  const frames: Mp3Frame[] = [];
+  let i = 0;
+  // Skip optional ID3v2 header
+  if (bytes.length >= 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    const id3Size =
+      ((bytes[6] & 0x7f) << 21) |
+      ((bytes[7] & 0x7f) << 14) |
+      ((bytes[8] & 0x7f) << 7) |
+      (bytes[9] & 0x7f);
+    i = 10 + id3Size;
+  }
+  while (i + 4 <= bytes.length) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) {
+      const version = (bytes[i + 1] >> 3) & 0x03;
+      const layer = (bytes[i + 1] >> 1) & 0x03;
+      const bitrateIdx = (bytes[i + 2] >> 4) & 0x0f;
+      const sampleRateIdx = (bytes[i + 2] >> 2) & 0x03;
+      const padding = (bytes[i + 2] >> 1) & 0x01;
+      const srTable = MPEG_SAMPLE_RATES[version];
+      if (layer === 1 && srTable && bitrateIdx > 0 && bitrateIdx < 15 && sampleRateIdx < 3) {
+        const sampleRate = srTable[sampleRateIdx];
+        const kbps = version === 3 ? MPEG1_L3_BITRATES[bitrateIdx] : MPEG2_L3_BITRATES[bitrateIdx];
+        const samplesPerFrame = version === 3 ? 1152 : 576;
+        const coeff = version === 3 ? 144 : 72;
+        const frameLen = Math.floor((coeff * kbps * 1000) / sampleRate) + padding;
+        if (frameLen >= 24 && i + frameLen <= bytes.length) {
+          frames.push({
+            start: i,
+            end: i + frameLen,
+            durMs: (samplesPerFrame * 1000) / sampleRate,
+          });
+          i += frameLen;
+          continue;
+        }
+      }
+    }
+    i++;
+  }
+  return frames;
+}
+
+function spliceMp3Clips(
+  clips: Array<{ audio: Uint8Array; boundaries: WordBoundary[] }>
+): { audio: Uint8Array; boundaries: WordBoundary[] } {
+  const segments: Uint8Array[] = [];
+  const mergedBoundaries: WordBoundary[] = [];
+  let cumulativeMs = 0;
+
+  for (let idx = 0; idx < clips.length; idx++) {
+    const clip = clips[idx];
+    const isFirst = idx === 0;
+    const isLast = idx === clips.length - 1;
+    const frames = parseMp3Frames(clip.audio);
+
+    let firstWordMs = 0;
+    let lastWordEndMs = 0;
+    if (clip.boundaries.length) {
+      firstWordMs = Math.max(0, clip.boundaries[0].t || 0);
+      for (const b of clip.boundaries) {
+        const end = (b.t || 0) + (b.d || 0);
+        if (end > lastWordEndMs) lastWordEndMs = end;
+      }
+    }
+
+    if (!frames.length) {
+      segments.push(clip.audio);
+      for (const b of clip.boundaries) {
+        mergedBoundaries.push({
+          t: Math.round(cumulativeMs + b.t),
+          d: b.d,
+          text: b.text,
+        });
+      }
+      cumulativeMs += lastWordEndMs > 0 ? lastWordEndMs + 80 : 300;
+      continue;
+    }
+
+    // 裁剪首尾静音帧，实现中英切换无缝衔接
+    const trimStartTargetMs = !isFirst && firstWordMs > 36 ? Math.max(0, firstWordMs - 24) : 0;
+    const tailPadMs = isLast ? 140 : 48;
+    const trimEndTargetMs = lastWordEndMs > 0 ? lastWordEndMs + tailPadMs : Infinity;
+
+    let accMs = 0;
+    let startFrame = 0;
+    let endFrame = frames.length;
+    let trimmedLeadMs = 0;
+
+    for (let f = 0; f < frames.length; f++) {
+      if (accMs + frames[f].durMs <= trimStartTargetMs) {
+        accMs += frames[f].durMs;
+        startFrame = f + 1;
+        trimmedLeadMs = accMs;
+      } else {
+        break;
+      }
+    }
+
+    accMs = 0;
+    for (let f = 0; f < frames.length; f++) {
+      accMs += frames[f].durMs;
+      if (accMs >= trimEndTargetMs) {
+        endFrame = Math.max(startFrame + 1, f + 1);
+        break;
+      }
+    }
+
+    if (startFrame >= endFrame) {
+      startFrame = 0;
+      endFrame = frames.length;
+      trimmedLeadMs = 0;
+    }
+
+    const sliceStart = frames[startFrame].start;
+    const sliceEnd = frames[endFrame - 1].end;
+    segments.push(clip.audio.subarray(sliceStart, sliceEnd));
+
+    let keptDurMs = 0;
+    for (let f = startFrame; f < endFrame; f++) keptDurMs += frames[f].durMs;
+
+    for (const b of clip.boundaries) {
+      mergedBoundaries.push({
+        t: Math.max(0, Math.round(cumulativeMs + b.t - trimmedLeadMs)),
+        d: b.d,
+        text: b.text,
+      });
+    }
+    cumulativeMs += keptDurMs;
+  }
+
+  const totalBytes = segments.reduce((s, seg) => s + seg.byteLength, 0);
+  const out = new Uint8Array(totalBytes);
+  let pos = 0;
+  for (const seg of segments) {
+    out.set(seg, pos);
+    pos += seg.byteLength;
+  }
+  return { audio: out, boundaries: mergedBoundaries };
+}
+
+async function synthesizeSmart(
+  text: string,
+  voice: string,
+  rate: number,
+  withTimings = false
+): Promise<{ audio: Uint8Array; boundaries: WordBoundary[] }> {
+  const spans = splitMixedLanguageSpans(text, voice);
+  if (spans.length <= 1) {
+    const target = spans[0] || { text, voice };
+    return await synthesizeEdgeTls(target.text, target.voice, rate, withTimings);
+  }
+
+  // 并行合成中英片段（并发上限 4，避免瞬时打满 Edge WebSocket）
+  const results: Array<{ audio: Uint8Array; boundaries: WordBoundary[] }> = new Array(spans.length);
+  const concurrency = Math.min(4, spans.length);
+  let nextIdx = 0;
+
+  try {
+    await Promise.all(
+      Array.from({ length: concurrency }, async () => {
+        while (true) {
+          const current = nextIdx++;
+          if (current >= spans.length) break;
+          const span = spans[current];
+          // 始终开启 wordBoundary 以便按时间戳精准裁剪中英拼接静音
+          results[current] = await synthesizeEdgeTls(span.text, span.voice, rate, true);
+        }
+      })
+    );
+    return spliceMp3Clips(results);
+  } catch (_) {
+    // 任一子片段失败时降级回单段合成，确保朗读不中断
+    return await synthesizeEdgeTls(text, voice, rate, withTimings);
+  }
+}
+
 const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 const EDGE_HOST = "speech.platform.bing.com";
 const EDGE_PATH = "/consumer/speech/synthesize/readaloud/edge/v1";
@@ -351,7 +637,7 @@ Deno.serve(async (req) => {
     const rate = Number.isFinite(rateNum) ? Math.min(2, Math.max(0.5, rateNum)) : 1;
 
     const withTimings = Boolean(body?.withTimings);
-    const { audio, boundaries } = await synthesizeEdgeTls(text, voice, rate, withTimings);
+    const { audio, boundaries } = await synthesizeSmart(text, voice, rate, withTimings);
     if (withTimings) {
       return new Response(
         JSON.stringify({ audioBase64: uint8ToBase64(audio), boundaries }),
