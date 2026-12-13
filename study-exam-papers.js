@@ -763,54 +763,6 @@
                 padding-top: calc(14px + env(safe-area-inset-top, 0px));
                 padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
             }
-            .ep-immersive-pill {
-                position: absolute;
-                right: calc(14px + env(safe-area-inset-right, 0px));
-                bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-                z-index: 35;
-                display: none;
-                align-items: center;
-                gap: 4px;
-                padding: 4px;
-                border-radius: 999px;
-                background: rgba(255, 255, 255, 0.90);
-                border: 1px solid rgba(15, 23, 42, 0.10);
-                box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
-                backdrop-filter: blur(12px);
-                -webkit-backdrop-filter: blur(12px);
-            }
-            body.dark-mode .ep-immersive-pill {
-                background: rgba(24, 24, 27, 0.88);
-                border-color: rgba(255, 255, 255, 0.12);
-            }
-            #exam-paper-modal.ep-immersive .ep-immersive-pill {
-                display: inline-flex;
-            }
-            .ep-immersive-pill button {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                gap: 4px;
-                height: 32px;
-                min-width: 32px;
-                padding: 0 10px;
-                border-radius: 999px;
-                border: none;
-                background: transparent;
-                color: var(--foreground, #18181b);
-                font-size: 12px;
-                font-weight: 600;
-                cursor: pointer;
-            }
-            .ep-immersive-pill button:hover {
-                background: var(--surface-secondary, #f4f4f5);
-            }
-            body.dark-mode .ep-immersive-pill button {
-                color: #f4f4f5;
-            }
-            body.dark-mode .ep-immersive-pill button:hover {
-                background: #27272a;
-            }
             .ep-spread.ep-zooming {
                 transform-origin: center top;
                 will-change: transform;
@@ -946,9 +898,6 @@
                         <button type="button" id="ep-export-btn" class="ep-icon-btn ep-hide-sm" hidden title="导出当前页批注图">
                             <i class="fas fa-download"></i><span>导出</span>
                         </button>
-                        <button type="button" id="ep-immersive-btn" class="ep-icon-btn" hidden title="沉浸全屏书写（隐藏工具栏，画笔模式可用）" aria-label="沉浸全屏书写">
-                            <i class="fas fa-eye-slash"></i><span class="ep-hide-sm">沉浸</span>
-                        </button>
                         <button type="button" id="ep-fullscreen-btn" class="ep-icon-btn" title="切换全屏 / 窗口模式" aria-label="切换全屏或窗口模式">
                             <i class="fas fa-compress"></i>
                         </button>
@@ -979,11 +928,6 @@
                         </div>
                     </div>
                     <div id="ep-zoom-hud" class="ep-zoom-hud" aria-live="polite">100%</div>
-                    <div id="ep-immersive-pill" class="ep-immersive-pill" role="toolbar" aria-label="沉浸模式快捷栏">
-                        <button type="button" id="ep-imm-undo-btn" title="撤销"><i class="fas fa-undo"></i></button>
-                        <button type="button" id="ep-imm-redo-btn" title="重做"><i class="fas fa-redo"></i></button>
-                        <button type="button" id="ep-imm-exit-btn" title="显示工具栏"><i class="fas fa-eye"></i><span>退出沉浸</span></button>
-                    </div>
                     <div class="ep-footer">
                         <div class="ep-page-nav">
                             <button type="button" id="ep-prev-btn" class="ep-icon-btn" title="上一页"><i class="fas fa-chevron-left"></i></button>
@@ -1031,10 +975,6 @@
         document.getElementById('ep-close-btn').addEventListener('click', close);
         document.getElementById('ep-back-btn').addEventListener('click', showLibrary);
         document.getElementById('ep-fullscreen-btn').addEventListener('click', toggleFullscreen);
-        document.getElementById('ep-immersive-btn').addEventListener('click', () => setImmersive(!state.immersive));
-        document.getElementById('ep-imm-exit-btn').addEventListener('click', () => setImmersive(false));
-        document.getElementById('ep-imm-undo-btn').addEventListener('click', undoCurrentPage);
-        document.getElementById('ep-imm-redo-btn').addEventListener('click', redoCurrentPage);
         document.getElementById('ep-paper-style-btn').addEventListener('click', cycleWhiteboardPaperStyle);
         document.getElementById('ep-relink-btn').addEventListener('click', () => {
             if (!state.activePaper) return;
@@ -1174,6 +1114,7 @@
             tapStart = {
                 pointerId: e.pointerId,
                 pointerType: e.pointerType,
+                onCanvas: !!e.target.closest('.ep-ink-canvas'),
                 x: e.clientX,
                 y: e.clientY,
                 scrollLeft: stageEl.scrollLeft,
@@ -1223,10 +1164,13 @@
             tapStart = null;
             if (!state.open || state.step !== 'viewer') return;
             if (pinchState || gestureState || Date.now() - lastPinchEndAt < 350) return;
-            // Only allow single-tap immersive toggle & double-tap zoom in pure browse mode
-            // so palm/finger brushes during pen/highlighter/eraser writing never hide toolbars or zoom unexpectedly.
-            if (state.tool !== 'browse' || start.pointerType === 'pen') return;
-            if (state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 600) return;
+            // Apple Pencil always writes; single-tap fullscreen toggle & double-tap zoom work via finger/mouse
+            // in browse mode, in Pencil-only mode, or when tapping the stage margin outside the ink canvas.
+            if (start.pointerType === 'pen') return;
+            const canTapToggle = state.tool === 'browse' || state.pencilOnly || !start.onCanvas;
+            if (!canTapToggle) return;
+            if (e.pointerType === 'touch' && ((e.width || 0) > 36 || (e.height || 0) > 36)) return;
+            if (state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 500) return;
             if (Date.now() - start.time > 360) return;
             if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
             if (Math.abs(stageEl.scrollLeft - start.scrollLeft) > 6 || Math.abs(stageEl.scrollTop - start.scrollTop) > 6) return;
@@ -1243,7 +1187,7 @@
             clearTimeout(singleTapTimer);
             singleTapTimer = setTimeout(() => {
                 singleTapTimer = null;
-                if (state.open && state.step === 'viewer' && state.tool === 'browse') {
+                if (state.open && state.step === 'viewer') {
                     setImmersive(!state.immersive);
                 }
             }, 250);
@@ -1696,7 +1640,6 @@
         document.getElementById('ep-view-mode-seg').hidden = true;
         document.getElementById('ep-relink-btn').hidden = true;
         document.getElementById('ep-export-btn').hidden = true;
-        document.getElementById('ep-immersive-btn').hidden = true;
         document.getElementById('ep-paper-style-btn').hidden = true;
         document.getElementById('ep-add-board-page-btn').hidden = true;
         document.getElementById('ep-header-title').textContent = '试卷库 · PDF 批改';
@@ -1772,7 +1715,6 @@
         document.getElementById('ep-view-mode-seg').hidden = isDocx;
         document.getElementById('ep-relink-btn').hidden = isBoard;
         document.getElementById('ep-export-btn').hidden = isDocx;
-        document.getElementById('ep-immersive-btn').hidden = false;
         document.getElementById('ep-paper-style-btn').hidden = !isBoard;
         syncWhiteboardPaperStyleUI();
         document.getElementById('ep-add-board-page-btn').hidden = !isBoard;
@@ -2490,14 +2432,10 @@
         const pages = getVisiblePages();
         const canUndo = pages.some(p => (state.undoStackByPage.get(p)?.length || 0) > 0);
         const canRedo = pages.some(p => (state.redoStackByPage.get(p)?.length || 0) > 0);
-        ['ep-undo-btn', 'ep-imm-undo-btn'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.disabled = !canUndo;
-        });
-        ['ep-redo-btn', 'ep-imm-redo-btn'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.disabled = !canRedo;
-        });
+        const undoBtn = document.getElementById('ep-undo-btn');
+        const redoBtn = document.getElementById('ep-redo-btn');
+        if (undoBtn) undoBtn.disabled = !canUndo;
+        if (redoBtn) redoBtn.disabled = !canRedo;
     }
 
     function eraseAt(canvas, pageNum, nx, ny, onFirstChange = null) {
