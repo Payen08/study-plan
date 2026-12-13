@@ -1,6 +1,7 @@
 (() => {
     'use strict';
 
+    const TAG_PRIORITY = ['ky', 'cet4', 'cet6', 'ielts', 'toefl', 'gre', 'gk', 'zk'];
     const TAG_LABELS = {
         ky: { label: '考研', primary: true },
         cet4: { label: '四级' },
@@ -22,6 +23,10 @@
         s: '复数',
         '0': '原形'
     };
+
+    const SOLAR_VOLUME_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    const SOLAR_BOOKMARK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
+    const SOLAR_SPARKLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>';
 
     const shardCache = new Map();       // letter -> Promise<Record<string, EntryTuple>>
     const wordAudioCache = new Map();   // word -> objectUrl
@@ -137,7 +142,6 @@
         let exact = shard[q] ? parseTuple(q, shard[q]) : null;
         let lemmaOf = null;
 
-        // If exact entry has a 0:lemma pointer and very short translation, or if not found directly, check lemma
         if (!exact) {
             for (const cand of getLemmaCandidates(q)) {
                 if (shard[cand]) {
@@ -148,7 +152,6 @@
             }
         }
 
-        // Prefix suggestions (for autocomplete / related words)
         const sugCandidates = [];
         if (q.length >= 2) {
             for (let i = 0; i < keys.length; i++) {
@@ -161,7 +164,7 @@
             sugCandidates.sort((a, b) => b.score - a.score || a.word.localeCompare(b.word));
         }
 
-        const suggestions = sugCandidates.slice(0, 6).map(item => ({
+        const suggestions = sugCandidates.slice(0, 5).map(item => ({
             word: item.word,
             translation: (item.tuple[1] || '').split('\n')[0] || ''
         }));
@@ -184,10 +187,10 @@
             .ecdict-card {
                 background: var(--surface, #ffffff);
                 border: 1px solid var(--border, #e4e4e7);
-                border-radius: 16px;
-                padding: 14px 16px;
+                border-radius: 18px;
+                padding: 16px 18px;
                 color: var(--foreground, #11181c);
-                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
             }
             body.dark-mode .ecdict-card {
                 background: #18181b !important;
@@ -196,21 +199,24 @@
             }
             .ecdict-head {
                 display: flex;
-                align-items: flex-start;
+                align-items: center;
                 justify-content: space-between;
-                gap: 10px;
-                margin-bottom: 8px;
+                gap: 12px;
+                flex-wrap: wrap;
+                margin-bottom: 10px;
             }
             .ecdict-word-row {
                 display: flex;
-                align-items: baseline;
+                align-items: center;
                 flex-wrap: wrap;
                 gap: 8px;
+                min-width: 0;
             }
             .ecdict-word {
-                font-size: 20px;
-                font-weight: 800;
-                letter-spacing: -0.02em;
+                font-size: 21px;
+                font-weight: 700;
+                letter-spacing: -0.025em;
+                line-height: 1.2;
                 color: var(--foreground, #11181c);
             }
             body.dark-mode .ecdict-word { color: #fafafa; }
@@ -223,133 +229,183 @@
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                width: 28px;
-                height: 28px;
+                width: 30px;
+                height: 30px;
                 border-radius: 999px;
-                border: 1px solid var(--border, #e4e4e7);
+                border: none;
                 background: var(--surface-secondary, #f4f4f5);
-                color: var(--accent, #006fee);
+                color: var(--foreground, #18181b);
                 cursor: pointer;
-                transition: transform 0.12s ease, background 0.15s ease;
+                transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
                 flex-shrink: 0;
             }
             .ecdict-speak-btn:hover {
                 background: rgba(0, 111, 238, 0.12);
-                transform: scale(1.05);
+                color: #006fee;
             }
+            .ecdict-speak-btn:active { transform: scale(0.95); }
             body.dark-mode .ecdict-speak-btn {
                 background: #27272a;
-                border-color: #3f3f46;
-                color: #60a5fa;
+                color: #e4e4e7;
             }
-            .ecdict-source-badge {
-                font-size: 11px;
-                font-weight: 700;
-                padding: 3px 8px;
-                border-radius: 999px;
-                background: rgba(0, 111, 238, 0.10);
-                color: #006fee;
-                white-space: nowrap;
+            body.dark-mode .ecdict-speak-btn:hover {
+                background: rgba(59, 130, 246, 0.22);
+                color: #93c5fd;
+            }
+            .ecdict-head-actions {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
                 flex-shrink: 0;
             }
-            body.dark-mode .ecdict-source-badge {
-                background: rgba(59, 130, 246, 0.18);
+            .ecdict-flat-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 30px;
+                padding: 0 11px;
+                border-radius: 999px;
+                border: none;
+                background: var(--surface-secondary, #f4f4f5);
+                color: var(--foreground, #27272a);
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: background 0.15s ease, color 0.15s ease;
+                white-space: nowrap;
+            }
+            .ecdict-flat-btn:hover {
+                background: var(--field-hover, #e4e4e7);
+            }
+            .ecdict-flat-btn.primary {
+                background: rgba(0, 111, 238, 0.11);
+                color: #006fee;
+            }
+            .ecdict-flat-btn.primary:hover {
+                background: rgba(0, 111, 238, 0.18);
+            }
+            body.dark-mode .ecdict-flat-btn {
+                background: #27272a;
+                color: #e4e4e7;
+            }
+            body.dark-mode .ecdict-flat-btn:hover {
+                background: #3f3f46;
+            }
+            body.dark-mode .ecdict-flat-btn.primary {
+                background: rgba(59, 130, 246, 0.2);
                 color: #93c5fd;
             }
             .ecdict-lemma-hint {
                 font-size: 12px;
                 color: var(--muted, #71717a);
-                margin-bottom: 6px;
+                margin-bottom: 8px;
             }
             .ecdict-tags {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px;
-                margin-bottom: 10px;
+                align-items: center;
+                gap: 5px;
+                margin-bottom: 12px;
             }
             .ecdict-tag {
                 font-size: 11px;
-                font-weight: 700;
+                font-weight: 600;
                 padding: 2px 8px;
                 border-radius: 999px;
                 background: var(--surface-secondary, #f4f4f5);
-                color: var(--color-text-secondary, #52525b);
+                color: var(--muted, #71717a);
             }
             .ecdict-tag.primary {
-                background: rgba(0, 111, 238, 0.12);
+                background: rgba(0, 111, 238, 0.10);
                 color: #006fee;
-            }
-            .ecdict-tag.star {
-                background: rgba(245, 158, 11, 0.14);
-                color: #b45309;
             }
             body.dark-mode .ecdict-tag {
                 background: #27272a;
-                color: #d4d4d8;
+                color: #a1a1aa;
             }
             body.dark-mode .ecdict-tag.primary {
                 background: rgba(59, 130, 246, 0.2);
                 color: #93c5fd;
             }
-            body.dark-mode .ecdict-tag.star {
-                background: rgba(245, 158, 11, 0.18);
-                color: #fcd34d;
-            }
             .ecdict-trans-list {
                 display: flex;
                 flex-direction: column;
-                gap: 5px;
-                margin-bottom: 10px;
+                gap: 6px;
                 font-size: 14px;
                 line-height: 1.55;
             }
+            .ecdict-trans-row {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+            }
             .ecdict-pos {
-                display: inline-block;
                 font-size: 11.5px;
                 font-weight: 700;
-                color: #006fee;
-                background: rgba(0, 111, 238, 0.08);
-                border-radius: 6px;
-                padding: 1px 6px;
-                margin-right: 6px;
-            }
-            body.dark-mode .ecdict-pos {
-                color: #93c5fd;
-                background: rgba(59, 130, 246, 0.16);
-            }
-            .ecdict-def {
-                font-size: 12.5px;
-                line-height: 1.5;
                 color: var(--muted, #71717a);
-                padding: 8px 10px;
-                border-radius: 10px;
-                background: var(--surface-secondary, #f4f4f5);
-                margin-bottom: 10px;
-            }
-            body.dark-mode .ecdict-def {
-                background: #27272a;
-                color: #a1a1aa;
+                min-width: 28px;
+                flex-shrink: 0;
+                font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             }
             .ecdict-exchange {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px 10px;
+                gap: 6px 12px;
                 font-size: 12px;
                 color: var(--muted, #71717a);
-                margin-bottom: 10px;
+                margin-top: 10px;
+                padding-top: 10px;
+                border-top: 1px solid var(--border, #f4f4f5);
             }
+            body.dark-mode .ecdict-exchange { border-top-color: #27272a; }
             .ecdict-exchange strong {
-                color: var(--foreground, #18181b);
+                color: var(--foreground, #27272a);
                 font-weight: 600;
             }
             body.dark-mode .ecdict-exchange strong { color: #e4e4e7; }
+            .ecdict-def-details {
+                margin-top: 8px;
+                font-size: 12.5px;
+                color: var(--muted, #71717a);
+            }
+            .ecdict-def-details summary {
+                cursor: pointer;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--muted, #71717a);
+                user-select: none;
+                list-style: none;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            }
+            .ecdict-def-details summary::-webkit-details-marker { display: none; }
+            .ecdict-def-details summary::before {
+                content: '▸';
+                font-size: 10px;
+                transition: transform 0.15s ease;
+            }
+            .ecdict-def-details[open] summary::before {
+                transform: rotate(90deg);
+            }
+            .ecdict-def-body {
+                margin-top: 6px;
+                padding: 8px 12px;
+                border-radius: 12px;
+                background: var(--surface-secondary, #f4f4f5);
+                line-height: 1.55;
+            }
+            body.dark-mode .ecdict-def-body {
+                background: #27272a;
+                color: #a1a1aa;
+            }
             .ecdict-sugs {
                 display: flex;
                 flex-wrap: wrap;
                 gap: 6px;
-                margin-top: 8px;
-                padding-top: 8px;
-                border-top: 1px dashed var(--border, #e4e4e7);
+                margin-top: 10px;
+                padding-top: 10px;
+                border-top: 1px solid var(--border, #f4f4f5);
             }
             body.dark-mode .ecdict-sugs { border-top-color: #27272a; }
             .ecdict-sug-chip {
@@ -357,30 +413,32 @@
                 align-items: center;
                 gap: 5px;
                 max-width: 100%;
-                padding: 4px 10px;
+                height: 28px;
+                padding: 0 10px;
                 border-radius: 999px;
-                border: 1px solid var(--border, #e4e4e7);
+                border: none;
                 background: var(--surface-secondary, #f4f4f5);
                 color: var(--foreground, #18181b);
                 font-size: 12px;
                 cursor: pointer;
-                transition: background 0.15s ease, border-color 0.15s ease;
+                transition: background 0.15s ease;
             }
             .ecdict-sug-chip:hover {
-                border-color: #006fee;
-                background: rgba(0, 111, 238, 0.08);
+                background: var(--field-hover, #e4e4e7);
             }
             .ecdict-sug-chip .ecdict-sug-trans {
                 color: var(--muted, #71717a);
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
-                max-width: 150px;
+                max-width: 140px;
             }
             body.dark-mode .ecdict-sug-chip {
                 background: #27272a;
-                border-color: #3f3f46;
                 color: #f4f4f5;
+            }
+            body.dark-mode .ecdict-sug-chip:hover {
+                background: #3f3f46;
             }
         `;
         document.head.appendChild(style);
@@ -389,9 +447,9 @@
     function formatTranslationLine(line) {
         const m = line.match(/^([a-z]{1,6}\.)\s*(.*)$/i);
         if (m) {
-            return `<div><span class="ecdict-pos">${esc(m[1])}</span><span>${esc(m[2])}</span></div>`;
+            return `<div class="ecdict-trans-row"><span class="ecdict-pos">${esc(m[1])}</span><span>${esc(m[2])}</span></div>`;
         }
-        return `<div>${esc(line)}</div>`;
+        return `<div class="ecdict-trans-row"><span>${esc(line)}</span></div>`;
     }
 
     async function speakWord(word) {
@@ -411,7 +469,6 @@
             return;
         }
 
-        // Prefer our Edge Neural US English TTS endpoint when online
         const endpoint = typeof window.STUDY_TTS_ENDPOINT === 'string'
             ? window.STUDY_TTS_ENDPOINT
             : (typeof window.SUPABASE_URL === 'string' ? `${window.SUPABASE_URL}/functions/v1/study-tts` : '');
@@ -444,7 +501,6 @@
             } catch (_) {}
         }
 
-        // Offline fallback: browser Web Speech API (en-US)
         try {
             if (window.speechSynthesis) {
                 window.speechSynthesis.cancel();
@@ -482,34 +538,29 @@
 
         if (!entry) {
             shell.innerHTML = `<div class="ecdict-card">
-                <div class="ecdict-head" style="margin-bottom:4px;">
-                    <div class="ecdict-word-row">
-                        <span style="font-size:13px;font-weight:700;color:var(--muted,#71717a);">词典联想</span>
-                    </div>
-                    <span class="ecdict-source-badge">ECDICT 离线词典</span>
-                </div>
+                <div style="font-size:12px;font-weight:600;color:var(--muted,#71717a);margin-bottom:2px;">词典联想</div>
                 ${sugsHtml}
             </div>`;
         } else {
             const tags = [];
             const rawTags = entry.tag ? entry.tag.split(/\s+/).filter(Boolean) : [];
-            // Show 考研 first if present
-            rawTags.sort((a, b) => (a === 'ky' ? -1 : b === 'ky' ? 1 : 0));
-            for (const t of rawTags) {
+            const orderedTags = TAG_PRIORITY.filter(t => rawTags.includes(t)).slice(0, 4);
+            for (const t of orderedTags) {
                 const info = TAG_LABELS[t];
                 if (info) tags.push(`<span class="ecdict-tag${info.primary ? ' primary' : ''}">${esc(info.label)}</span>`);
             }
-            if (entry.oxford) tags.push('<span class="ecdict-tag">牛津3000</span>');
-            if (entry.collins > 0) tags.push(`<span class="ecdict-tag star">柯林斯 ${'★'.repeat(Math.min(5, entry.collins))}</span>`);
+            if (entry.collins > 0) tags.push(`<span class="ecdict-tag">柯林斯 ★${entry.collins}</span>`);
 
-            const transLines = (entry.translation || '').split('\n').map(s => s.trim()).filter(Boolean);
+            let transLines = (entry.translation || '').split('\n').map(s => s.trim()).filter(Boolean);
+            const normalLines = transLines.filter(l => !/^\[[^\]]+\]/.test(l));
+            if (normalLines.length) transLines = normalLines;
             const transHtml = transLines.length
-                ? `<div class="ecdict-trans-list">${transLines.map(formatTranslationLine).join('')}</div>`
+                ? `<div class="ecdict-trans-list">${transLines.slice(0, 4).map(formatTranslationLine).join('')}</div>`
                 : '';
 
             const defLines = (entry.definition || '').split('\n').map(s => s.trim()).filter(Boolean);
             const defHtml = defLines.length
-                ? `<div class="ecdict-def">${defLines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`
+                ? `<details class="ecdict-def-details"><summary>英文释义</summary><div class="ecdict-def-body">${defLines.map(l => `<div>${esc(l)}</div>`).join('')}</div></details>`
                 : '';
 
             const exItems = parseExchange(entry.exchange);
@@ -518,7 +569,7 @@
                 : '';
 
             const lemmaHtml = result.lemmaOf
-                ? `<div class="ecdict-lemma-hint">已自动还原原形：<strong>${esc(result.lemmaOf)}</strong> → <strong>${esc(entry.word)}</strong></div>`
+                ? `<div class="ecdict-lemma-hint">原形还原：<strong>${esc(result.lemmaOf)}</strong> → <strong>${esc(entry.word)}</strong></div>`
                 : '';
 
             shell.innerHTML = `<div class="ecdict-card">
@@ -526,21 +577,18 @@
                     <div class="ecdict-word-row">
                         <span class="ecdict-word">${esc(entry.word)}</span>
                         ${entry.phonetic ? `<span class="ecdict-phonetic">/${esc(entry.phonetic)}/</span>` : ''}
-                        <button type="button" class="ecdict-speak-btn" data-ecdict-speak="${esc(entry.word)}" title="美音朗读" aria-label="朗读 ${esc(entry.word)}">
-                            <i class="fas fa-volume-up"></i>
-                        </button>
+                        <button type="button" class="ecdict-speak-btn" data-ecdict-speak="${esc(entry.word)}" title="美音朗读" aria-label="朗读 ${esc(entry.word)}">${SOLAR_VOLUME_SVG}</button>
                     </div>
-                    <span class="ecdict-source-badge">ECDICT</span>
+                    <div class="ecdict-head-actions">
+                        <button type="button" class="ecdict-flat-btn primary" data-ecdict-save="${esc(entry.word)}">${SOLAR_BOOKMARK_SVG}<span>存笔记</span></button>
+                        <button type="button" class="ecdict-flat-btn" data-ecdict-ai="${esc(entry.word)}">${SOLAR_SPARKLE_SVG}<span>AI 详解</span></button>
+                    </div>
                 </div>
                 ${lemmaHtml}
                 ${tags.length ? `<div class="ecdict-tags">${tags.join('')}</div>` : ''}
                 ${transHtml}
                 ${exHtml}
                 ${defHtml}
-                <div class="maimemo-actions">
-                    <button type="button" class="maimemo-action-btn" data-ecdict-save="${esc(entry.word)}"><i class="fas fa-book"></i> 保存到英语笔记</button>
-                    <button type="button" class="maimemo-action-btn secondary" data-ecdict-ai="${esc(entry.word)}"><i class="fas fa-wand-magic-sparkles"></i> AI 详解</button>
-                </div>
                 ${sugsHtml}
             </div>`;
         }
