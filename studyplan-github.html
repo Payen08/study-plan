@@ -18759,6 +18759,7 @@
             renderAiModelControls();
             renderAiChatModelSelect();
             refreshLocalModelsSilently();
+            window.StudyKnowledge?.preload?.();
             renderAiMessages();
             renderAiSendButton();
         }
@@ -20810,35 +20811,62 @@ ${(ctx.relevantNotes || []).length
         #ai-buddy-messages .ai-stop-btn:hover {
             background: rgba(239, 68, 68, 0.18) !important;
         }
+        body.hero-ui #ai-buddy-panel .ai-chat-model-pill,
         #ai-buddy-panel .ai-chat-model-pill {
             display: inline-flex !important;
             align-items: center !important;
             gap: 5px !important;
             height: 28px !important;
-            padding: 0 8px 0 10px !important;
+            padding: 0 10px !important;
             border-radius: 999px !important;
-            background: rgba(0, 111, 238, 0.09) !important;
+            background: rgba(0, 111, 238, 0.10) !important;
             color: #006fee !important;
             font-size: 12px !important;
             font-weight: 600 !important;
             flex-shrink: 0 !important;
             cursor: pointer !important;
+            position: relative !important;
+            overflow: hidden !important;
         }
+        body.hero-ui #ai-buddy-panel .ai-chat-model-select,
+        body.hero-ui:not(.dark-mode) #ai-buddy-panel .ai-chat-model-select,
         #ai-buddy-panel .ai-chat-model-select {
-            appearance: none;
-            -webkit-appearance: none;
-            border: none;
-            background: transparent;
-            color: inherit;
-            font-size: 12px;
-            font-weight: 600;
-            outline: none;
-            cursor: pointer;
-            max-width: 140px;
-            padding-right: 4px;
-            text-overflow: ellipsis;
+            appearance: none !important;
+            -webkit-appearance: none !important;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: inherit !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            line-height: 28px !important;
+            height: 28px !important;
+            min-height: 0 !important;
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: 148px !important;
+            padding: 0 14px 0 0 !important;
+            margin: 0 !important;
+            border-radius: 0 !important;
+            outline: none !important;
+            cursor: pointer !important;
+            text-overflow: ellipsis !important;
         }
-        body.dark-mode #ai-buddy-panel .ai-chat-model-pill {
+        #ai-buddy-panel .ai-chat-model-pill::after {
+            content: '';
+            position: absolute;
+            right: 9px;
+            top: 50%;
+            width: 5px;
+            height: 5px;
+            border-right: 1.6px solid currentColor;
+            border-bottom: 1.6px solid currentColor;
+            transform: translateY(-65%) rotate(45deg);
+            pointer-events: none;
+            opacity: 0.75;
+        }
+        body.dark-mode #ai-buddy-panel .ai-chat-model-pill,
+        body.hero-ui.dark-mode #ai-buddy-panel .ai-chat-model-pill {
             background: rgba(59, 130, 246, 0.18) !important;
             color: #93c5fd !important;
         }
@@ -21373,7 +21401,7 @@ ${(ctx.relevantNotes || []).length
             color: #f4f4f5 !important;
         }
     </style>
-    <script src="./study-knowledge.js?v=20260908"></script>
+    <script src="./study-knowledge.js?v=20261213a"></script>
     <script src="./study-dict.js?v=20261213b"></script>
     <script src="./study-exam-papers.js?v=20261213k"></script>
     <!-- PWA Service Worker 注册 -->

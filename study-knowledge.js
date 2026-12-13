@@ -103,6 +103,19 @@
   window.addEventListener('online',()=>{if(prefix)flush().then(()=>{if(dialog?.open)refresh();}).catch(()=>{});});
   setInterval(()=>{if(dialog?.open&&!document.hidden)refresh();},60000);
   function getCachedNotes() { return notes.slice(); }
+  let preloaded = false;
+  async function preload() {
+    if (preloaded && notes.length) return notes.slice();
+    const id = getId(); if (!id) return [];
+    currentId = id;
+    prefix = await namespace(id);
+    notes = read('notes', []);
+    preloaded = true;
+    if (navigator.onLine) {
+      refresh().catch(() => {});
+    }
+    return notes.slice();
+  }
   async function saveToKnowledgeBase(entry) {
     const id = getId(); if (!id) return { ok: false, error: '未设置同步 ID' };
     const p = await namespace(id);
@@ -122,5 +135,5 @@
     notes.unshift(note);
     return { ok: true };
   }
-  window.StudyKnowledge={ open, getCachedNotes, saveToKnowledgeBase };
+  window.StudyKnowledge={ open, preload, getCachedNotes, saveToKnowledgeBase };
 })();
