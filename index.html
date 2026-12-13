@@ -9685,7 +9685,7 @@
                 <div id="search-tags-row" class="search-tags-row"></div>
             </div>
             <div id="search-results" class="search-results" aria-live="polite" aria-busy="false">
-                <div class="empty-state">输入关键词开始搜索...<br><span style="font-size:12px;color:#cbd5e1">英文单词会同时查询墨墨</span></div>
+                <div class="empty-state">输入关键词开始搜索...<br><span style="font-size:12px;color:#cbd5e1">支持 ECDICT 离线词典、墨墨查词 · 输入 #标签 可筛选</span></div>
             </div>
         </div>
     </div>
@@ -10550,6 +10550,8 @@
         const STUDY_PUSH_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-push`;
         const MAIMEMO_API_ENDPOINT = `${SUPABASE_URL}/functions/v1/maimemo-proxy`;
         const STUDY_TTS_ENDPOINT = `${SUPABASE_URL}/functions/v1/study-tts`;
+        window.STUDY_TTS_ENDPOINT = STUDY_TTS_ENDPOINT;
+        window.SUPABASE_KEY = SUPABASE_KEY;
         const IS_FILE_ORIGIN = window.location.protocol === 'file:';
         const BUILD_TAG = 'study-plan-2026-12-10-v15';
         window.STUDYPLAN_BUILD_TAG = BUILD_TAG;
@@ -13036,12 +13038,13 @@
                 inp.value = '';
                 const resultsEl = document.getElementById('search-results');
                 resultsEl.setAttribute('aria-busy', 'false');
-                resultsEl.innerHTML = '<div class="empty-state">输入关键词开始搜索...<br><span style="font-size:12px;color:#cbd5e1">英文单词会同时查询墨墨 · 输入 #标签 可筛选</span></div>';
+                resultsEl.innerHTML = '<div class="empty-state">输入关键词开始搜索...<br><span style="font-size:12px;color:#cbd5e1">支持 ECDICT 离线词典、墨墨查词 · 输入 #标签 可筛选</span></div>';
                 // 显示热门标签
                 renderSearchTags();
                 setTimeout(() => inp.focus(), 150);
             } else {
                 cancelMaimemoSearch();
+                window.StudyDict?.cancel?.();
             }
         };
 
@@ -13203,6 +13206,39 @@
             if (!normalized) return;
             document.getElementById('search-modal')?.classList.remove('open');
             aiQuickPrompt(`请解释英语单词「${normalized}」：给出常见中文释义、词性、考研常见搭配，并提供一个简短例句。若有多个高频义项请按常用程度排列。`);
+        };
+
+        window.saveEcdictWordToNotebook = (entry) => {
+            if (!entry?.word) return;
+            const englishCategory = getCategories().find(cat => /英语|english/i.test(cat.name || '')) || getCategories()[0];
+            if (!englishCategory) return showToast('请先创建一个英语分类');
+            ensureNotebookFolders();
+            const title = `${entry.word} · ECDICT 词典`;
+            const lines = [`# ${entry.word}${entry.phonetic ? `  \`/${entry.phonetic}/\`` : ''}`, ''];
+            if (entry.translation) {
+                lines.push('## 中文释义', '');
+                entry.translation.split('\n').map(s => s.trim()).filter(Boolean).forEach(l => lines.push(`- ${l}`));
+                lines.push('');
+            }
+            if (entry.definition) {
+                lines.push('## 英文释义', '');
+                entry.definition.split('\n').map(s => s.trim()).filter(Boolean).forEach(l => lines.push(`> ${l}`));
+                lines.push('');
+            }
+            const md = lines.join('\n').trim();
+            const existing = getNotebookEntriesBySubject(englishCategory.type).find(e => (e.title || '').toLowerCase() === title.toLowerCase());
+            upsertNotebookEntry({
+                ...(existing || {}),
+                dateKey: existing?.dateKey || getAutoNotebookDateKey(),
+                subjectType: englishCategory.type,
+                folderId: existing?.folderId || getDefaultNotebookFolderId(englishCategory.type),
+                title,
+                format: 'markdown',
+                markdown: md,
+                html: typeof window.StudyMarkdown?.renderMarkdown === 'function' ? window.StudyMarkdown.renderMarkdown(md) : ''
+            });
+            save();
+            showToast(`✅ 已保存「${entry.word}」到 ${englishCategory.name} 笔记`);
         };
 
         window.saveMaimemoWordToNotebook = (word) => {
@@ -13376,6 +13412,7 @@
 
             resultsEl.innerHTML = '';
             resultsEl.setAttribute('aria-busy', 'false');
+            const hasDictLookup = window.StudyDict?.searchInContainer?.(resultsEl, q);
             const maimemoWord = normalizeMaimemoWord(q);
             if (maimemoWord) {
                 makeMaimemoResultShell(resultsEl, maimemoWord);
@@ -13387,8 +13424,8 @@
             if (!res.length) {
                 const empty = document.createElement('div');
                 empty.className = 'empty-state';
-                empty.style.padding = maimemoWord ? '18px' : '40px';
-                empty.textContent = maimemoWord ? '本地笔记和任务中没有匹配内容' : '未找到相关内容';
+                empty.style.padding = (maimemoWord || hasDictLookup) ? '18px' : '40px';
+                empty.textContent = (maimemoWord || hasDictLookup) ? '本地笔记和任务中没有匹配内容' : '未找到相关内容';
                 resultsEl.appendChild(empty);
                 return;
             }
@@ -20298,6 +20335,7 @@ ${(ctx.relevantNotes || []).length
         }
     </script>
     <script src="./study-knowledge.js?v=20260908"></script>
+    <script src="./study-dict.js?v=20261213a"></script>
     <script src="./study-exam-papers.js?v=20261213k"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
