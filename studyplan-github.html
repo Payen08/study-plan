@@ -19706,6 +19706,8 @@ ${(ctx.relevantNotes || []).length
             const proInput = document.getElementById('ai-profile-model-pro');
             if (flashInput) flashInput.value = modelId;
             if (proInput) proInput.value = modelId;
+            const buddy = ensureAiBuddyState();
+            persistActiveConnectionFormToSlot(buddy, buddy.connectionMode);
             showToast(`已选择模型：${modelId}`);
         };
 
@@ -19785,6 +19787,10 @@ ${(ctx.relevantNotes || []).length
 
         window.testAiConnection = async () => {
             if (aiSending) return;
+            const buddy = ensureAiBuddyState();
+            if (document.getElementById('ai-profile-drawer')?.classList.contains('open')) {
+                persistActiveConnectionFormToSlot(buddy, buddy.connectionMode);
+            }
             const endpoint = getAiApiEndpoint();
             if (!endpoint) {
                 setAiApiStatus('missing', '还没有配置 AI API 地址');
