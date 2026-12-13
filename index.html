@@ -10033,12 +10033,20 @@
                 </div>
             </div>
             <div class="ai-profile-section">
-                <div class="ai-profile-section-title">模型连接</div>
-                <div class="ai-preset-row" role="group" aria-label="快速切换模型接口预设">
+                <div class="ai-conn-header">
+                    <div class="ai-profile-section-title" style="margin-bottom:0 !important;">模型连接</div>
+                    <div class="ai-conn-mode-seg" role="tablist" aria-label="模型连接模式">
+                        <button type="button" id="ai-conn-mode-cloud" class="ai-conn-mode-btn active" onclick="switchAiConnectionMode('cloud')">云端 API</button>
+                        <button type="button" id="ai-conn-mode-local" class="ai-conn-mode-btn" onclick="switchAiConnectionMode('local')">本地模型</button>
+                    </div>
+                </div>
+                <div id="ai-preset-row-cloud" class="ai-preset-row" role="group" aria-label="云端预设">
                     <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('deepseek')">DeepSeek</button>
-                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('ollama')">Ollama 本地</button>
-                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('lmstudio')">LM Studio</button>
-                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('local')">本地 OpenAI</button>
+                </div>
+                <div id="ai-preset-row-local" class="ai-preset-row" role="group" aria-label="本地预设" hidden>
+                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('ollama')">Ollama (11434)</button>
+                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('lmstudio')">LM Studio (1234)</button>
+                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('local')">vLLM / Local (8000)</button>
                 </div>
                 <div class="ai-profile-grid">
                     <label class="ai-profile-field-wide">
@@ -18468,8 +18476,95 @@
             }
         });
 
+        const AI_LOCAL_API_KEY_STORAGE_KEY = 'study_ai_local_api_key';
+
+        function ensureAiConnectionProfiles(buddy) {
+            if (!buddy.connections || typeof buddy.connections !== 'object') {
+                const curUrl = (buddy.apiEndpoint || localStorage.getItem('study_ai_api_endpoint') || AI_API_ENDPOINT || '').trim();
+                const curIsLocal = isLocalAiEndpoint(curUrl);
+                buddy.connections = {
+                    cloud: {
+                        apiEndpoint: curIsLocal ? AI_API_ENDPOINT : (curUrl || AI_API_ENDPOINT),
+                        flash: (!curIsLocal && buddy.models?.flash) ? buddy.models.flash : DEFAULT_AI_BUDDY.models.flash,
+                        pro: (!curIsLocal && buddy.models?.pro) ? buddy.models.pro : DEFAULT_AI_BUDDY.models.pro
+                    },
+                    local: {
+                        apiEndpoint: curIsLocal ? curUrl : 'http://127.0.0.1:11434/v1',
+                        flash: (curIsLocal && buddy.models?.flash) ? buddy.models.flash : 'qwen2.5:7b',
+                        pro: (curIsLocal && buddy.models?.pro) ? buddy.models.pro : 'deepseek-r1:8b'
+                    }
+                };
+                buddy.connectionMode = curIsLocal ? 'local' : 'cloud';
+            }
+            if (buddy.connectionMode !== 'cloud' && buddy.connectionMode !== 'local') {
+                buddy.connectionMode = isLocalAiEndpoint(buddy.apiEndpoint || '') ? 'local' : 'cloud';
+            }
+            return buddy.connections;
+        }
+
+        function getAiKeyStorageKey(mode) {
+            return mode === 'local' ? AI_LOCAL_API_KEY_STORAGE_KEY : AI_API_KEY_STORAGE_KEY;
+        }
+
+        function syncAiConnectionFormUI(mode) {
+            const buddy = ensureAiBuddyState();
+            const conns = ensureAiConnectionProfiles(buddy);
+            const activeMode = mode === 'local' ? 'local' : 'cloud';
+            const slot = conns[activeMode];
+            document.getElementById('ai-conn-mode-cloud')?.classList.toggle('active', activeMode === 'cloud');
+            document.getElementById('ai-conn-mode-local')?.classList.toggle('active', activeMode === 'local');
+            const cloudRow = document.getElementById('ai-preset-row-cloud');
+            const localRow = document.getElementById('ai-preset-row-local');
+            if (cloudRow) cloudRow.hidden = activeMode !== 'cloud';
+            if (localRow) localRow.hidden = activeMode !== 'local';
+            const apiEl = document.getElementById('ai-profile-api');
+            const keyEl = document.getElementById('ai-profile-key');
+            const flashEl = document.getElementById('ai-profile-model-flash');
+            const proEl = document.getElementById('ai-profile-model-pro');
+            if (apiEl) {
+                apiEl.value = slot.apiEndpoint || '';
+                apiEl.placeholder = activeMode === 'local' ? 'http://127.0.0.1:11434/v1' : 'https://api.deepseek.com';
+            }
+            if (keyEl) {
+                keyEl.value = localStorage.getItem(getAiKeyStorageKey(activeMode)) || '';
+                keyEl.placeholder = activeMode === 'local' ? '本地模型可留空' : 'sk-...';
+            }
+            if (flashEl) flashEl.value = slot.flash || '';
+            if (proEl) proEl.value = slot.pro || '';
+            const detectedEl = document.getElementById('ai-local-models-list');
+            if (detectedEl) detectedEl.hidden = true;
+        }
+
+        function persistActiveConnectionFormToSlot(buddy, mode) {
+            const conns = ensureAiConnectionProfiles(buddy);
+            const targetMode = mode === 'local' ? 'local' : 'cloud';
+            const apiVal = document.getElementById('ai-profile-api')?.value.trim() || '';
+            const keyVal = document.getElementById('ai-profile-key')?.value.trim() || '';
+            const flashVal = document.getElementById('ai-profile-model-flash')?.value.trim() || '';
+            const proVal = document.getElementById('ai-profile-model-pro')?.value.trim() || '';
+            conns[targetMode] = {
+                apiEndpoint: apiVal || conns[targetMode].apiEndpoint,
+                flash: flashVal || conns[targetMode].flash,
+                pro: proVal || conns[targetMode].pro
+            };
+            const storageKey = getAiKeyStorageKey(targetMode);
+            if (keyVal) localStorage.setItem(storageKey, keyVal);
+            else localStorage.removeItem(storageKey);
+        }
+
+        window.switchAiConnectionMode = (nextMode) => {
+            const buddy = ensureAiBuddyState();
+            ensureAiConnectionProfiles(buddy);
+            const target = nextMode === 'local' ? 'local' : 'cloud';
+            if (buddy.connectionMode === target) return;
+            persistActiveConnectionFormToSlot(buddy, buddy.connectionMode);
+            buddy.connectionMode = target;
+            syncAiConnectionFormUI(target);
+        };
+
         function fillAiProfileForm() {
             const buddy = ensureAiBuddyState();
+            ensureAiConnectionProfiles(buddy);
             const profile = buddy.profile;
             const setValue = (id, value) => {
                 const el = document.getElementById(id);
@@ -18481,11 +18576,7 @@
             setValue('ai-profile-major', profile.major || '');
             setValue('ai-profile-subjects', getProfileSubjects().join('、'));
             setValue('ai-profile-mock', profile.recentMock || '');
-            setValue('ai-profile-api', getAiApiEndpoint());
-            const keyInput = document.getElementById('ai-profile-key');
-            if (keyInput && document.activeElement !== keyInput) keyInput.value = getAiApiKey();
-            setValue('ai-profile-model-flash', buddy.models?.flash || DEFAULT_AI_BUDDY.models.flash);
-            setValue('ai-profile-model-pro', buddy.models?.pro || DEFAULT_AI_BUDDY.models.pro);
+            syncAiConnectionFormUI(buddy.connectionMode);
             // 微信推送配置
             const push = buddy.push || DEFAULT_AI_BUDDY.push;
             const providerEl = document.getElementById('ai-push-provider');
@@ -18641,13 +18732,14 @@
             profile.subjects = subjects.length ? subjects : profile.subjects;
             profile.bases = parseProfileBases(document.getElementById('ai-profile-bases')?.value || '');
             profile.recentMock = document.getElementById('ai-profile-mock')?.value.trim() || '';
-            buddy.apiEndpoint = document.getElementById('ai-profile-api')?.value.trim() || '';
-            const apiKey = document.getElementById('ai-profile-key')?.value.trim() || '';
-            if (apiKey) localStorage.setItem(AI_API_KEY_STORAGE_KEY, apiKey);
-            else localStorage.removeItem(AI_API_KEY_STORAGE_KEY);
+            const conns = ensureAiConnectionProfiles(buddy);
+            const activeMode = buddy.connectionMode === 'local' ? 'local' : 'cloud';
+            persistActiveConnectionFormToSlot(buddy, activeMode);
+            const activeSlot = conns[activeMode];
+            buddy.apiEndpoint = activeSlot.apiEndpoint || '';
             buddy.models = buddy.models || {};
-            buddy.models.flash = document.getElementById('ai-profile-model-flash')?.value.trim() || DEFAULT_AI_BUDDY.models.flash;
-            buddy.models.pro = document.getElementById('ai-profile-model-pro')?.value.trim() || DEFAULT_AI_BUDDY.models.pro;
+            buddy.models.flash = activeSlot.flash || DEFAULT_AI_BUDDY.models.flash;
+            buddy.models.pro = activeSlot.pro || DEFAULT_AI_BUDDY.models.pro;
             // 微信推送配置 — 统一用 syncWechatPushFormToState
             syncWechatPushFormToState();
             if (buddy.apiEndpoint) localStorage.setItem('study_ai_api_endpoint', buddy.apiEndpoint);
@@ -18661,7 +18753,8 @@
             renderAiCalendarReminder();
             renderAiBuddy();
             save();
-            showToast('AI 学习资料已更新');
+            closeAiProfile();
+            showToast(`已保存（当前使用：${activeMode === 'local' ? '本地模型' : '云端 API'}）`);
         };
 
         function rankSubjectsForPlan(ctx) {
@@ -18843,9 +18936,13 @@ ${(ctx.relevantNotes || []).length
         }
 
         function getAiApiKey() {
-            return (document.getElementById('ai-profile-key')?.value.trim()
-                || localStorage.getItem(AI_API_KEY_STORAGE_KEY)
-                || '').trim();
+            const drawerOpen = document.getElementById('ai-profile-drawer')?.classList.contains('open');
+            if (drawerOpen) {
+                return (document.getElementById('ai-profile-key')?.value.trim() || '').trim();
+            }
+            const buddy = ensureAiBuddyState();
+            const mode = buddy.connectionMode === 'local' ? 'local' : 'cloud';
+            return (localStorage.getItem(getAiKeyStorageKey(mode)) || '').trim();
         }
 
         function isLocalAiEndpoint(endpoint) {
@@ -19536,7 +19633,6 @@ ${(ctx.relevantNotes || []).length
 
         window.applyAiEndpointPreset = (preset) => {
             const apiInput = document.getElementById('ai-profile-api');
-            const keyInput = document.getElementById('ai-profile-key');
             const flashInput = document.getElementById('ai-profile-model-flash');
             const proInput = document.getElementById('ai-profile-model-pro');
             const presets = {
@@ -19547,12 +19643,11 @@ ${(ctx.relevantNotes || []).length
             };
             const p = presets[preset];
             if (!p) return;
+            window.switchAiConnectionMode(p.local ? 'local' : 'cloud');
             if (apiInput) apiInput.value = p.api;
             if (flashInput) flashInput.value = p.flash;
             if (proInput) proInput.value = p.pro;
-            if (p.local && keyInput) keyInput.value = '';
-            showToast(p.local ? `已填入 ${preset.toUpperCase()} 本地地址，可点击「拉取模型」自动识别` : '已填入 DeepSeek 官方配置');
-            if (p.local) window.fetchLocalAiModels();
+            showToast(p.local ? `已填入 ${preset.toUpperCase()} 地址，启动本地服务后可点「拉取模型」` : '已填入 DeepSeek 官方配置');
         };
 
         window.pickDetectedLocalModel = (modelId) => {
@@ -20652,6 +20747,45 @@ ${(ctx.relevantNotes || []).length
             background: var(--surface, #ffffff) !important;
             border-color: var(--accent, #006fee) !important;
             outline: none !important;
+        }
+        #ai-profile-drawer .ai-conn-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        #ai-profile-drawer .ai-conn-mode-seg {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px;
+            border-radius: 999px;
+            background: var(--surface-secondary, #f4f4f5);
+            gap: 2px;
+        }
+        #ai-profile-drawer .ai-conn-mode-btn {
+            height: 28px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: var(--muted, #71717a);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        #ai-profile-drawer .ai-conn-mode-btn.active {
+            background: var(--surface, #ffffff);
+            color: var(--foreground, #11181c);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10);
+        }
+        body.dark-mode #ai-profile-drawer .ai-conn-mode-seg {
+            background: #27272a;
+        }
+        body.dark-mode #ai-profile-drawer .ai-conn-mode-btn.active {
+            background: #3f3f46;
+            color: #fafafa;
         }
         #ai-profile-drawer .ai-preset-row {
             gap: 6px !important;
