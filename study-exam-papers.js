@@ -41,6 +41,13 @@
         color: '#ef4444',
         widthFactor: 0.0045,
         pencilOnly: false,
+        userDisabledPencilOnly: false,
+        activePenCount: 0,
+        lastPenUpAt: 0,
+        baseSpreadW: 0,
+        baseSpreadH: 0,
+        crispRefreshTimer: null,
+        crispRefreshToken: 0,
         fullscreen: true,
         immersive: false,
         zoomHudTimer: null,
@@ -613,13 +620,21 @@
             .ep-stage.ep-dragging .ep-ink-canvas {
                 cursor: grabbing !important;
             }
+            .ep-zoom-spacer {
+                position: relative;
+                display: inline-block;
+                margin: 0 auto;
+                text-align: left;
+                vertical-align: top;
+            }
             .ep-spread {
                 display: inline-flex;
                 gap: 16px;
                 align-items: flex-start;
                 justify-content: center;
                 text-align: left;
-                margin: 0 auto;
+                transform-origin: 0 0;
+                will-change: transform;
             }
             .ep-page-wrap {
                 position: relative;
@@ -882,7 +897,9 @@
                 <!-- Viewer View -->
                 <div id="ep-viewer-view" class="ep-viewer" hidden style="position:relative;">
                     <div id="ep-stage" class="ep-stage">
-                        <div id="ep-spread" class="ep-spread"></div>
+                        <div id="ep-zoom-spacer" class="ep-zoom-spacer">
+                            <div id="ep-spread" class="ep-spread"></div>
+                        </div>
                     </div>
                     <div id="ep-zoom-hud" class="ep-zoom-hud" aria-live="polite">100%</div>
                     <div class="ep-footer">
@@ -1023,6 +1040,7 @@
         // Apple Pencil only toggle
         document.getElementById('ep-pencil-only-btn').addEventListener('click', () => {
             state.pencilOnly = !state.pencilOnly;
+            state.userDisabledPencilOnly = !state.pencilOnly;
             document.getElementById('ep-pencil-only-btn').classList.toggle('active', state.pencilOnly);
             document.getElementById('ep-viewer-view')?.classList.toggle('pencil-only', state.pencilOnly);
             toast(state.pencilOnly ? '已开启仅 Apple Pencil 书写（手指/鼠标用于拖动画板）' : '已关闭仅 Pencil 限制（触控/鼠标均可画）');
@@ -1118,11 +1136,10 @@
             tapStart = null;
             if (!state.open || state.step !== 'viewer') return;
             if (pinchState || gestureState || Date.now() - lastPinchEndAt < 350) return;
-            const isPen = start.pointerType === 'pen';
-            const effectiveTool = (state.tool === 'browse' && isPen)
-                ? 'pen'
-                : (state.pencilOnly && !isPen ? 'browse' : state.tool);
-            if (effectiveTool !== 'browse') return;
+            // Only allow single-tap immersive toggle & double-tap zoom in pure browse mode
+            // so palm/finger brushes during pen/highlighter/eraser writing never hide toolbars or zoom unexpectedly.
+            if (state.tool !== 'browse' || start.pointerType === 'pen') return;
+            if (state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 600) return;
             if (Date.now() - start.time > 360) return;
             if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
             if (Math.abs(stageEl.scrollLeft - start.scrollLeft) > 6 || Math.abs(stageEl.scrollTop - start.scrollTop) > 6) return;
@@ -1132,14 +1149,14 @@
                 clearTimeout(singleTapTimer);
                 singleTapTimer = null;
                 lastTap = null;
-                setZoom(state.zoom > 1.15 ? 1.0 : 1.6);
+                setZoom(state.zoom > 1.15 ? 1.0 : 1.6, { clientX: e.clientX, clientY: e.clientY });
                 return;
             }
             lastTap = { x: e.clientX, y: e.clientY, time: now };
             clearTimeout(singleTapTimer);
             singleTapTimer = setTimeout(() => {
                 singleTapTimer = null;
-                if (state.open && state.step === 'viewer') {
+                if (state.open && state.step === 'viewer' && state.tool === 'browse') {
                     setImmersive(!state.immersive);
                 }
             }, 250);
@@ -1148,6 +1165,11 @@
         stageEl.addEventListener('pointercancel', (e) => {
             endMouseDrag(e);
             tapStart = null;
+        });
+
+        const getTouchMidpoint = (t1, t2) => ({
+            x: (t1.clientX + t2.clientX) / 2,
+            y: (t1.clientY + t2.clientY) / 2
         });
 
         stageEl.addEventListener('touchstart', (e) => {
@@ -1161,8 +1183,21 @@
                 endMouseDrag();
                 const dist = getTouchDistance(e.touches[0], e.touches[1]);
                 if (dist > 10) {
-                    pinchState = { startDist: dist, startZoom: state.zoom, currentZoom: state.zoom };
-                    spreadEl?.classList.add('ep-zooming');
+                    const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+                    const spacer = document.getElementById('ep-zoom-spacer');
+                    const spacerRect = spacer ? spacer.getBoundingClientRect() : stageEl.getBoundingClientRect();
+                    const startZoom = state.zoom || 1;
+                    pinchState = {
+                        startDist: dist,
+                        startZoom,
+                        currentZoom: startZoom,
+                        // Logical 1.0x content point pinned under the two-finger midpoint
+                        contentX: (mid.x - spacerRect.left) / startZoom,
+                        contentY: (mid.y - spacerRect.top) / startZoom,
+                        stageRect: stageEl.getBoundingClientRect(),
+                        spacerOffsetLeft: spacer ? spacer.offsetLeft : 0,
+                        spacerOffsetTop: spacer ? spacer.offsetTop : 0
+                    };
                 }
             }
         }, { passive: false });
@@ -1171,11 +1206,17 @@
             if (!pinchState || e.touches.length !== 2) return;
             e.preventDefault();
             const dist = getTouchDistance(e.touches[0], e.touches[1]);
-            const ratio = dist / pinchState.startDist;
-            const nextZoom = clampZoom(pinchState.startZoom * ratio);
+            const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+            const nextZoom = clampZoom(pinchState.startZoom * (dist / pinchState.startDist));
             pinchState.currentZoom = nextZoom;
-            const visualScale = nextZoom / pinchState.startZoom;
-            if (spreadEl) spreadEl.style.transform = `scale(${visualScale.toFixed(4)})`;
+            state.zoom = nextZoom;
+            applyZoomTransform(nextZoom);
+            const spacer = document.getElementById('ep-zoom-spacer');
+            const offsetLeft = spacer ? spacer.offsetLeft : pinchState.spacerOffsetLeft;
+            const offsetTop = spacer ? spacer.offsetTop : pinchState.spacerOffsetTop;
+            const stageRect = pinchState.stageRect;
+            stageEl.scrollLeft = Math.max(0, Math.round(offsetLeft + pinchState.contentX * nextZoom - (mid.x - stageRect.left)));
+            stageEl.scrollTop = Math.max(0, Math.round(offsetTop + pinchState.contentY * nextZoom - (mid.y - stageRect.top)));
             const zoomLabel = document.getElementById('ep-zoom-label');
             if (zoomLabel) zoomLabel.textContent = `${Math.round(nextZoom * 100)}%`;
             showZoomHud(nextZoom);
@@ -1183,19 +1224,9 @@
 
         const finishPinch = (e) => {
             if (!pinchState || e.touches.length >= 2) return;
-            const finalZoom = pinchState.currentZoom;
             pinchState = null;
             lastPinchEndAt = Date.now();
-            if (spreadEl) {
-                spreadEl.style.transform = '';
-                spreadEl.classList.remove('ep-zooming');
-            }
-            if (Math.abs(finalZoom - state.zoom) >= 0.02) {
-                setZoom(finalZoom);
-            } else {
-                const zoomLabel = document.getElementById('ep-zoom-label');
-                if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
-            }
+            scheduleCrispPdfRefresh();
         };
         stageEl.addEventListener('touchend', finishPinch, { passive: true });
         stageEl.addEventListener('touchcancel', finishPinch, { passive: true });
@@ -1209,8 +1240,11 @@
             tapStart = null;
             lastTap = null;
             if (!pinchState) {
-                gestureState = { startZoom: state.zoom, currentZoom: state.zoom };
-                spreadEl?.classList.add('ep-zooming');
+                gestureState = {
+                    startZoom: state.zoom || 1,
+                    clientX: Number.isFinite(e.clientX) ? e.clientX : undefined,
+                    clientY: Number.isFinite(e.clientY) ? e.clientY : undefined
+                };
             }
         }, { passive: false });
 
@@ -1219,54 +1253,33 @@
             e.preventDefault();
             if (pinchState || !gestureState) return;
             const nextZoom = clampZoom(gestureState.startZoom * (e.scale || 1));
-            gestureState.currentZoom = nextZoom;
-            const visualScale = nextZoom / gestureState.startZoom;
-            if (spreadEl) spreadEl.style.transform = `scale(${visualScale.toFixed(4)})`;
-            const zoomLabel = document.getElementById('ep-zoom-label');
-            if (zoomLabel) zoomLabel.textContent = `${Math.round(nextZoom * 100)}%`;
-            showZoomHud(nextZoom);
+            setZoom(nextZoom, {
+                clientX: Number.isFinite(e.clientX) ? e.clientX : gestureState.clientX,
+                clientY: Number.isFinite(e.clientY) ? e.clientY : gestureState.clientY,
+                deferCrisp: true
+            });
         }, { passive: false });
 
         stageEl.addEventListener('gestureend', (e) => {
             if (!state.open || state.step !== 'viewer') return;
             e.preventDefault();
             if (!gestureState) return;
-            const finalZoom = gestureState.currentZoom;
             gestureState = null;
             lastPinchEndAt = Date.now();
-            if (spreadEl) {
-                spreadEl.style.transform = '';
-                spreadEl.classList.remove('ep-zooming');
-            }
-            if (!pinchState && Math.abs(finalZoom - state.zoom) >= 0.02) {
-                setZoom(finalZoom);
-            }
+            scheduleCrispPdfRefresh();
         }, { passive: false });
 
         stageEl.addEventListener('wheel', (e) => {
             if (!state.open || state.step !== 'viewer') return;
             if (!e.ctrlKey && !e.metaKey) return;
             e.preventDefault();
-            const base = wheelTargetZoom === null ? state.zoom : wheelTargetZoom;
             const factor = Math.exp(-e.deltaY * 0.004);
-            wheelTargetZoom = clampZoom(base * factor);
-            if (spreadEl) {
-                spreadEl.classList.add('ep-zooming');
-                spreadEl.style.transform = `scale(${(wheelTargetZoom / state.zoom).toFixed(4)})`;
-            }
-            const zoomLabel = document.getElementById('ep-zoom-label');
-            if (zoomLabel) zoomLabel.textContent = `${Math.round(wheelTargetZoom * 100)}%`;
-            showZoomHud(wheelTargetZoom);
+            const nextZoom = clampZoom(state.zoom * factor);
+            setZoom(nextZoom, { clientX: e.clientX, clientY: e.clientY, deferCrisp: true });
             clearTimeout(wheelCommitTimer);
             wheelCommitTimer = setTimeout(() => {
-                const target = wheelTargetZoom;
-                wheelTargetZoom = null;
-                if (spreadEl) {
-                    spreadEl.style.transform = '';
-                    spreadEl.classList.remove('ep-zooming');
-                }
-                if (target !== null) setZoom(target);
-            }, 120);
+                scheduleCrispPdfRefresh();
+            }, 180);
         }, { passive: false });
 
         let resizeTimer = null;
@@ -1739,24 +1752,103 @@
         }, 900);
     }
 
-    async function setZoom(targetZoom, options = {}) {
+    function applyZoomTransform(zoomValue) {
+        const spacer = document.getElementById('ep-zoom-spacer');
+        const spread = document.getElementById('ep-spread');
+        if (!spread) return;
+        const z = clampZoom(zoomValue);
+        spread.style.transform = Math.abs(z - 1) < 0.001 ? '' : `scale(${z.toFixed(4)})`;
+        if (spacer && state.baseSpreadW > 0 && state.baseSpreadH > 0) {
+            spacer.style.width = `${Math.round(state.baseSpreadW * z)}px`;
+            spacer.style.height = `${Math.round(state.baseSpreadH * z)}px`;
+        }
+    }
+
+    function syncSpreadBaseMetrics() {
+        const spread = document.getElementById('ep-spread');
+        if (!spread) return;
+        const prevTransform = spread.style.transform;
+        spread.style.transform = '';
+        state.baseSpreadW = spread.offsetWidth || 0;
+        state.baseSpreadH = spread.offsetHeight || 0;
+        spread.style.transform = prevTransform;
+        applyZoomTransform(state.zoom);
+    }
+
+    function scheduleCrispPdfRefresh() {
+        clearTimeout(state.crispRefreshTimer);
+        if (!state.pdfDoc || state.activePaper?.fileKind === 'board' || state.activePaper?.fileKind === 'docx') return;
+        const targetZoom = state.zoom || 1;
+        state.crispRefreshTimer = setTimeout(async () => {
+            if (!state.open || state.step !== 'viewer' || !state.pdfDoc) return;
+            const refreshToken = ++state.crispRefreshToken;
+            const renderToken = state.renderToken;
+            const dpr = Math.min(2.0, window.devicePixelRatio || 1);
+            const canvases = Array.from(document.querySelectorAll('#ep-spread .ep-pdf-canvas'));
+            for (const pdfCanvas of canvases) {
+                if (refreshToken !== state.crispRefreshToken || renderToken !== state.renderToken) return;
+                const pageNum = Number(pdfCanvas.dataset.pageNum || 0);
+                const baseScale = Number(pdfCanvas.dataset.baseScale || 0);
+                const cssW = Number(pdfCanvas.dataset.cssW || 0);
+                const cssH = Number(pdfCanvas.dataset.cssH || 0);
+                const renderedScale = Number(pdfCanvas.dataset.renderedScale || 0);
+                if (!pageNum || !baseScale || !cssW || !cssH) continue;
+                const safeEffDpr = getSafeCanvasDpr(cssW, cssH, Math.min(3.2, dpr * Math.max(1.25, targetZoom)));
+                const desiredScale = baseScale * safeEffDpr;
+                // Only re-rasterize when sharpness gain is meaningful (>18%)
+                if (renderedScale > 0 && Math.abs(desiredScale - renderedScale) / renderedScale < 0.18) continue;
+                try {
+                    const page = await state.pdfDoc.getPage(pageNum);
+                    if (refreshToken !== state.crispRefreshToken || renderToken !== state.renderToken) return;
+                    const vp = page.getViewport({ scale: desiredScale });
+                    const offscreen = document.createElement('canvas');
+                    offscreen.width = Math.round(vp.width);
+                    offscreen.height = Math.round(vp.height);
+                    await page.render({ canvasContext: offscreen.getContext('2d'), viewport: vp }).promise;
+                    if (refreshToken !== state.crispRefreshToken || renderToken !== state.renderToken) return;
+                    // Atomic swap: zero white flash
+                    pdfCanvas.width = offscreen.width;
+                    pdfCanvas.height = offscreen.height;
+                    pdfCanvas.getContext('2d').drawImage(offscreen, 0, 0);
+                    pdfCanvas.dataset.renderedScale = String(desiredScale);
+                    offscreen.width = 0;
+                    offscreen.height = 0;
+                } catch (_) {}
+            }
+        }, 260);
+    }
+
+    function setZoom(targetZoom, options = {}) {
         const next = clampZoom(targetZoom);
         const zoomLabel = document.getElementById('ep-zoom-label');
         if (zoomLabel) zoomLabel.textContent = `${Math.round(next * 100)}%`;
         showZoomHud(next);
-        if (next === state.zoom) return;
+        if (Math.abs(next - state.zoom) < 0.001) return;
         const stage = document.getElementById('ep-stage');
-        const prevScrollW = stage ? stage.scrollWidth : 0;
-        const prevScrollH = stage ? stage.scrollHeight : 0;
-        const centerRatioX = (stage && prevScrollW > 0) ? (stage.scrollLeft + stage.clientWidth / 2) / prevScrollW : 0.5;
-        const centerRatioY = (stage && prevScrollH > 0) ? (stage.scrollTop + stage.clientHeight / 2) / prevScrollH : 0;
+        const spacer = document.getElementById('ep-zoom-spacer');
+        const prevZoom = state.zoom || 1;
+        let focalContentX = null;
+        let focalContentY = null;
+        let focalRelX = 0;
+        let focalRelY = 0;
+        if (stage && spacer && !options.skipScrollRestore) {
+            const stageRect = stage.getBoundingClientRect();
+            const spacerRect = spacer.getBoundingClientRect();
+            const clientX = Number.isFinite(options.clientX) ? options.clientX : (stageRect.left + stageRect.width / 2);
+            const clientY = Number.isFinite(options.clientY) ? options.clientY : (stageRect.top + stageRect.height / 2);
+            focalRelX = clientX - stageRect.left;
+            focalRelY = clientY - stageRect.top;
+            focalContentX = (clientX - spacerRect.left) / prevZoom;
+            focalContentY = (clientY - spacerRect.top) / prevZoom;
+        }
         state.zoom = next;
-        await renderCurrentSpread();
-        if (stage && !options.skipScrollRestore) {
-            const nextScrollW = stage.scrollWidth;
-            const nextScrollH = stage.scrollHeight;
-            stage.scrollLeft = Math.max(0, Math.round(centerRatioX * nextScrollW - stage.clientWidth / 2));
-            stage.scrollTop = Math.max(0, Math.round(centerRatioY * nextScrollH - stage.clientHeight / 2));
+        applyZoomTransform(next);
+        if (stage && spacer && focalContentX !== null && focalContentY !== null) {
+            stage.scrollLeft = Math.max(0, Math.round(spacer.offsetLeft + focalContentX * next - focalRelX));
+            stage.scrollTop = Math.max(0, Math.round(spacer.offsetTop + focalContentY * next - focalRelY));
+        }
+        if (!options.deferCrisp) {
+            scheduleCrispPdfRefresh();
         }
     }
 
@@ -1811,9 +1903,9 @@
 
             const availW = Math.max(300, (stage.clientWidth || 900) - 44);
             const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
-            const cssW = Math.round(targetPageW * state.zoom);
+            const cssW = Math.round(targetPageW);
             const cssH = Math.round(cssW * 1.414);
-            const dpr = getSafeCanvasDpr(cssW, cssH, Math.min(2.0, window.devicePixelRatio || 1));
+            const dpr = getSafeCanvasDpr(cssW, cssH, Math.min(2.4, Math.max(2.0, window.devicePixelRatio || 1)));
 
             releaseSpreadCanvases(spread);
             spread.innerHTML = '';
@@ -1845,6 +1937,7 @@
                 attachInkCanvasEvents(inkCanvas, pageNum);
                 redrawInkCanvas(inkCanvas, pageNum);
             }
+            syncSpreadBaseMetrics();
             return;
         }
 
@@ -1856,7 +1949,7 @@
             document.getElementById('ep-next-btn').disabled = true;
 
             const availW = Math.max(320, (stage.clientWidth || 900) - 44);
-            const cssW = Math.round(Math.min(860, availW) * state.zoom);
+            const cssW = Math.round(Math.min(860, availW));
             const minH = Math.round(cssW * 1.414);
 
             releaseSpreadCanvases(spread);
@@ -1888,11 +1981,13 @@
             inkCanvas.height = Math.round(realH * dpr);
             attachInkCanvasEvents(inkCanvas, 1);
             redrawInkCanvas(inkCanvas, 1);
+            syncSpreadBaseMetrics();
             return;
         }
 
         if (!state.pdfDoc) return;
         const token = ++state.renderToken;
+        clearTimeout(state.crispRefreshTimer);
         const pages = getVisiblePages();
         const total = state.pdfDoc.numPages;
         const indicator = document.getElementById('ep-page-indicator');
@@ -1904,7 +1999,7 @@
 
         const availW = Math.max(300, (stage.clientWidth || 900) - 44);
         const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
-        const preferredDpr = Math.min(2.0, window.devicePixelRatio || 1);
+        const preferredDpr = Math.min(2.4, Math.max(2.0, (window.devicePixelRatio || 1) * 1.25));
 
         releaseSpreadCanvases(spread);
         spread.innerHTML = '';
@@ -1913,11 +2008,12 @@
             const page = await state.pdfDoc.getPage(pageNum);
             if (token !== state.renderToken) return;
             const baseVp = page.getViewport({ scale: 1 });
-            const scale = (targetPageW / baseVp.width) * state.zoom;
-            const cssW = Math.round(baseVp.width * scale);
-            const cssH = Math.round(baseVp.height * scale);
+            const baseScale = targetPageW / baseVp.width;
+            const cssW = Math.round(baseVp.width * baseScale);
+            const cssH = Math.round(baseVp.height * baseScale);
             const dpr = getSafeCanvasDpr(cssW, cssH, preferredDpr);
-            const renderVp = page.getViewport({ scale: scale * dpr });
+            const renderScale = baseScale * dpr;
+            const renderVp = page.getViewport({ scale: renderScale });
 
             const wrap = document.createElement('div');
             wrap.className = 'ep-page-wrap';
@@ -1931,6 +2027,11 @@
             pdfCanvas.height = Math.round(renderVp.height);
             pdfCanvas.style.width = `${cssW}px`;
             pdfCanvas.style.height = `${cssH}px`;
+            pdfCanvas.dataset.pageNum = String(pageNum);
+            pdfCanvas.dataset.baseScale = String(baseScale);
+            pdfCanvas.dataset.cssW = String(cssW);
+            pdfCanvas.dataset.cssH = String(cssH);
+            pdfCanvas.dataset.renderedScale = String(renderScale);
 
             const inkCanvas = document.createElement('canvas');
             inkCanvas.className = 'ep-ink-canvas';
@@ -1953,6 +2054,8 @@
             attachInkCanvasEvents(inkCanvas, pageNum);
             redrawInkCanvas(inkCanvas, pageNum);
         }
+        syncSpreadBaseMetrics();
+        if (state.zoom > 1.5) scheduleCrispPdfRefresh();
     }
 
     // ---------- Ink Engine (Normalized 0..1 Coordinates + Apple Pencil Smoothing) ----------
@@ -2077,7 +2180,24 @@
         canvas.addEventListener('pointerdown', (e) => {
             // In browse mode, still allow direct Apple Pencil writing!
             const isPen = e.pointerType === 'pen';
-            if (state.pencilOnly && !isPen) return;
+            if (isPen) {
+                state.activePenCount++;
+                // Auto-enable Pencil-only palm rejection on first Apple Pencil contact unless user explicitly turned it off
+                if (!state.pencilOnly && !state.userDisabledPencilOnly) {
+                    state.pencilOnly = true;
+                    document.getElementById('ep-pencil-only-btn')?.classList.add('active');
+                    document.getElementById('ep-viewer-view')?.classList.add('pencil-only');
+                    toast('已检测到 Apple Pencil，自动开启防误触（手指用于拖动/缩放）');
+                }
+            } else if (e.pointerType === 'touch') {
+                // Palm rejection: ignore finger/palm touches while Pencil is active, right after Pencil lift,
+                // or when contact patch is palm-sized (>36px)
+                if (state.pencilOnly) return;
+                if (state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 350) return;
+                if ((e.width || 0) > 36 || (e.height || 0) > 36) return;
+            } else if (state.pencilOnly) {
+                return;
+            }
             const effectiveTool = (state.tool === 'browse' && isPen) ? 'pen' : state.tool;
             if (effectiveTool === 'browse') return;
             if (e.button && e.button !== 0) return;
@@ -2121,6 +2241,10 @@
         });
 
         const finishPointer = (e) => {
+            if (e.pointerType === 'pen') {
+                state.activePenCount = Math.max(0, state.activePenCount - 1);
+                state.lastPenUpAt = Date.now();
+            }
             if (e.pointerId !== activePointerId) return;
             try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
             if (redrawRaf) {
