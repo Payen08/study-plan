@@ -9951,8 +9951,36 @@
                 </button>
             </div>
         </div>
-        <div id="ai-profile-backdrop" class="ai-profile-backdrop" onclick="closeAiProfile()"></div>
-        <div id="ai-profile-drawer" class="ai-profile-drawer">
+        <div id="ai-buddy-messages" class="ai-messages"></div>
+        <div id="ai-quick-row" class="ai-quick-row">
+            <button class="ai-quick-chip" onclick="aiQuickPrompt('今天没状态')">今天没状态</button>
+            <button class="ai-quick-chip" onclick="aiQuickPrompt('进度够吗')">进度够吗</button>
+            <button class="ai-quick-chip" onclick="aiQuickPrompt('复盘本周')">复盘本周</button>
+            <button class="ai-quick-chip" onclick="aiQuickPrompt('这题不会')">这题不会</button>
+        </div>
+        <div class="ai-input-row">
+            <textarea id="ai-buddy-input" class="ai-input" rows="1" placeholder="输入问题…"
+                oninput="autoResizeAiInput()" onkeydown="handleAiInputKey(event)"></textarea>
+            <button class="ai-send-btn" onclick="sendAiMessage()" title="发送" aria-label="发送">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <div id="ai-profile-backdrop" class="ai-profile-backdrop" onclick="closeAiProfile()"></div>
+    <div id="ai-profile-drawer" class="ai-profile-drawer" role="dialog" aria-modal="true" aria-label="AI 设置">
+        <div class="ai-modal-head">
+            <div class="ai-modal-title">
+                <span class="ai-title-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </span>
+                <span>AI 设置</span>
+            </div>
+            <button type="button" class="ai-close-btn" onclick="closeAiProfile()" title="关闭" aria-label="关闭">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="ai-modal-body">
             <div class="ai-controls-row">
                 <div class="ai-status-wrap">
                     <div id="ai-connection-status" class="ai-status-pill missing" title="AI API 连接状态">
@@ -9963,12 +9991,10 @@
                         title="测试 AI API 是否可用">测试</button>
                 </div>
                 <div id="ai-model-segment" class="ai-model-segment" role="group" aria-label="模型接口">
-                    <button id="ai-model-flash" class="ai-model-option" onclick="setAiModelPreset('flash')"
-                        title="deepseek-v4-flash，适合日常对话和轻量规划">Flash</button>
-                    <button id="ai-model-pro" class="ai-model-option" onclick="setAiModelPreset('pro')"
-                        title="deepseek-v4-pro，适合复杂规划和难题拆解">Pro</button>
+                    <button id="ai-model-flash" class="ai-model-option" onclick="setAiModelPreset('flash')">Flash</button>
+                    <button id="ai-model-pro" class="ai-model-option" onclick="setAiModelPreset('pro')">Pro</button>
                     <button id="ai-thinking-toggle" class="ai-model-option ai-thinking-option"
-                        onclick="toggleAiThinkingMode()" title="DeepSeek Thinking mode">思考</button>
+                        onclick="toggleAiThinkingMode()">思考</button>
                 </div>
             </div>
             <div class="ai-profile-section">
@@ -10006,7 +10032,7 @@
                     </label>
                 </div>
             </div>
-            <div class="ai-profile-section mt-3">
+            <div class="ai-profile-section">
                 <div class="ai-profile-section-title">模型连接</div>
                 <div class="ai-preset-row" role="group" aria-label="快速切换模型接口预设">
                     <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('deepseek')">DeepSeek</button>
@@ -10041,23 +10067,12 @@
                     </label>
                 </div>
             </div>
-            <button class="ai-profile-save-btn mt-4 w-full" onclick="saveAiProfile()">
+        </div>
+        <div class="ai-modal-foot">
+            <button type="button" class="ai-modal-cancel-btn" onclick="closeAiProfile()">取消</button>
+            <button type="button" class="ai-profile-save-btn" onclick="saveAiProfile()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
                 <span>保存</span>
-            </button>
-        </div>
-        <div id="ai-buddy-messages" class="ai-messages"></div>
-        <div id="ai-quick-row" class="ai-quick-row">
-            <button class="ai-quick-chip" onclick="aiQuickPrompt('今天没状态')">今天没状态</button>
-            <button class="ai-quick-chip" onclick="aiQuickPrompt('进度够吗')">进度够吗</button>
-            <button class="ai-quick-chip" onclick="aiQuickPrompt('复盘本周')">复盘本周</button>
-            <button class="ai-quick-chip" onclick="aiQuickPrompt('这题不会')">这题不会</button>
-        </div>
-        <div class="ai-input-row">
-            <textarea id="ai-buddy-input" class="ai-input" rows="1" placeholder="输入问题…"
-                oninput="autoResizeAiInput()" onkeydown="handleAiInputKey(event)"></textarea>
-            <button class="ai-send-btn" onclick="sendAiMessage()" title="发送" aria-label="发送">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
             </button>
         </div>
     </div>
@@ -18283,7 +18298,7 @@
                     <div class="ai-message ${isUser ? 'user' : 'assistant'}${isUser ? '' : ' ai-md-body'}">${bodyHtml}</div>
                     <div class="ai-message-actions">
                         <span class="ai-message-time">${formatAiTime(msg.at)}</span>
-                        ${!isUser ? `<button class="ai-copy-btn" data-copy-text="${encodeURIComponent(msg.displayContent)}" onclick="copyAiMessage(decodeURIComponent(this.dataset.copyText))" title="复制"><i class="fas fa-copy"></i></button>` : ''}
+                        ${!isUser ? `<button class="ai-copy-btn" data-copy-text="${encodeURIComponent(msg.displayContent)}" onclick="copyAiMessage(decodeURIComponent(this.dataset.copyText))" title="复制" aria-label="复制"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="3"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
                     </div>
                 </div>`;
                 }).join('');
@@ -18299,7 +18314,7 @@
                     </div>
                     <div class="ai-message-actions">
                         <span class="ai-message-time">正在连接模型</span>
-                        <button class="ai-stop-btn" onclick="stopAiReply()" title="停止回复"><i class="fas fa-stop"></i> 停止</button>
+                        <button class="ai-stop-btn" onclick="stopAiReply()" title="停止回复"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg> 停止</button>
                     </div>
                 </div>
             ` : '';
@@ -20473,24 +20488,137 @@ ${(ctx.relevantNotes || []).length
             background: var(--field-hover, #e4e4e7) !important;
             color: var(--foreground, #18181b) !important;
         }
-        #ai-profile-drawer {
-            padding: 18px 20px !important;
+        #ai-buddy-messages .ai-copy-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 26px !important;
+            height: 26px !important;
+            border-radius: 999px !important;
+            border: none !important;
+            background: transparent !important;
+            color: var(--muted, #71717a) !important;
+            padding: 0 !important;
+            transition: background 0.15s ease, color 0.15s ease !important;
+        }
+        #ai-buddy-messages .ai-copy-btn:hover {
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #18181b) !important;
+        }
+        body.hero-ui #ai-profile-backdrop {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 12000 !important;
+            background: rgba(15, 23, 42, 0.36) !important;
+            backdrop-filter: blur(6px) !important;
+            -webkit-backdrop-filter: blur(6px) !important;
+        }
+        body.hero-ui #ai-profile-drawer {
+            position: fixed !important;
+            top: 50% !important;
+            left: 50% !important;
+            right: auto !important;
+            bottom: auto !important;
+            transform: translate(-50%, -50%) !important;
+            width: min(560px, calc(100vw - 28px)) !important;
+            max-height: min(84dvh, 720px) !important;
+            z-index: 12010 !important;
+            display: none !important;
+            flex-direction: column !important;
+            padding: 0 !important;
             background: var(--surface, #ffffff) !important;
-            border-radius: 0 0 20px 20px !important;
-            border-bottom: 1px solid var(--border, #e4e4e7) !important;
-            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12) !important;
+            border: 1px solid var(--border, #e4e4e7) !important;
+            border-radius: 22px !important;
+            box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22) !important;
+            overflow: hidden !important;
+        }
+        body.hero-ui #ai-profile-drawer.open {
+            display: flex !important;
+        }
+        #ai-profile-drawer .ai-modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border, #e4e4e7);
+            flex-shrink: 0;
+        }
+        #ai-profile-drawer .ai-modal-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--foreground, #11181c);
+        }
+        #ai-profile-drawer .ai-title-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 10px;
+            background: rgba(0, 111, 238, 0.10);
+            color: #006fee;
+        }
+        #ai-profile-drawer .ai-close-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 32px !important;
+            height: 32px !important;
+            border-radius: 999px !important;
+            border: none !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--muted, #71717a) !important;
+            cursor: pointer !important;
+        }
+        #ai-profile-drawer .ai-close-btn:hover {
+            background: var(--field-hover, #e4e4e7) !important;
+            color: var(--foreground, #18181b) !important;
+        }
+        #ai-profile-drawer .ai-modal-body {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 16px 20px;
+        }
+        #ai-profile-drawer .ai-modal-foot {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 12px 20px;
+            border-top: 1px solid var(--border, #e4e4e7);
+            flex-shrink: 0;
+        }
+        #ai-profile-drawer .ai-modal-cancel-btn {
+            height: 38px;
+            padding: 0 16px;
+            border-radius: 12px;
+            border: none;
+            background: var(--surface-secondary, #f4f4f5);
+            color: var(--foreground, #27272a);
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #ai-profile-drawer .ai-modal-cancel-btn:hover {
+            background: var(--field-hover, #e4e4e7);
         }
         #ai-profile-drawer .ai-profile-section {
             background: transparent !important;
             border: none !important;
             border-top: 1px solid var(--border, #f4f4f5) !important;
             border-radius: 0 !important;
-            padding: 14px 0 2px !important;
+            padding: 14px 0 4px !important;
+            margin-top: 10px !important;
             box-shadow: none !important;
         }
         #ai-profile-drawer .ai-profile-section:first-of-type {
             border-top: none !important;
             padding-top: 4px !important;
+            margin-top: 6px !important;
         }
         #ai-profile-drawer .ai-profile-section-title {
             font-size: 13px !important;
@@ -20504,9 +20632,9 @@ ${(ctx.relevantNotes || []).length
             color: var(--muted, #71717a) !important;
             margin-bottom: 5px !important;
         }
-        #ai-profile-drawer .ai-profile-input {
-            height: 40px !important;
-            padding: 0 12px !important;
+        body.hero-ui:not(.dark-mode) #ai-profile-drawer :is(.ai-profile-input, .ai-profile-textarea),
+        body.hero-ui #ai-profile-drawer :is(.ai-profile-input, .ai-profile-textarea) {
+            padding: 9px 12px !important;
             border-radius: 12px !important;
             background: var(--surface-secondary, #f4f4f5) !important;
             border: 1.5px solid transparent !important;
@@ -20515,7 +20643,12 @@ ${(ctx.relevantNotes || []).length
             box-shadow: none !important;
             transition: border-color 0.15s ease, background 0.15s ease !important;
         }
-        #ai-profile-drawer .ai-profile-input:focus {
+        body.hero-ui #ai-profile-drawer .ai-profile-input {
+            height: 40px !important;
+            padding: 0 12px !important;
+        }
+        body.hero-ui:not(.dark-mode) #ai-profile-drawer :is(.ai-profile-input, .ai-profile-textarea):focus,
+        body.hero-ui #ai-profile-drawer :is(.ai-profile-input, .ai-profile-textarea):focus {
             background: var(--surface, #ffffff) !important;
             border-color: var(--accent, #006fee) !important;
             outline: none !important;
@@ -20550,12 +20683,13 @@ ${(ctx.relevantNotes || []).length
             align-items: center !important;
             justify-content: center !important;
             gap: 6px !important;
-            height: 40px !important;
+            height: 38px !important;
+            padding: 0 18px !important;
             border-radius: 12px !important;
             border: none !important;
             background: var(--accent, #006fee) !important;
             color: #ffffff !important;
-            font-size: 14px !important;
+            font-size: 13.5px !important;
             font-weight: 600 !important;
             box-shadow: none !important;
             cursor: pointer !important;
@@ -20564,16 +20698,21 @@ ${(ctx.relevantNotes || []).length
         #ai-profile-drawer .ai-profile-save-btn:hover {
             opacity: 0.92 !important;
         }
-        body.dark-mode #ai-profile-drawer {
+        body.dark-mode #ai-profile-drawer,
+        body.hero-ui.dark-mode #ai-profile-drawer {
             background: #18181b !important;
             border-color: #27272a !important;
         }
+        body.dark-mode #ai-profile-drawer .ai-modal-head,
+        body.dark-mode #ai-profile-drawer .ai-modal-foot,
         body.dark-mode #ai-profile-drawer .ai-profile-section {
-            border-top-color: #27272a !important;
+            border-color: #27272a !important;
         }
-        body.dark-mode #ai-profile-drawer .ai-profile-input,
+        body.hero-ui.dark-mode #ai-profile-drawer :is(.ai-profile-input, .ai-profile-textarea),
         body.dark-mode #ai-profile-drawer .ai-preset-chip,
-        body.dark-mode #ai-profile-drawer .ai-detect-btn {
+        body.dark-mode #ai-profile-drawer .ai-detect-btn,
+        body.dark-mode #ai-profile-drawer .ai-modal-cancel-btn,
+        body.dark-mode #ai-profile-drawer .ai-close-btn {
             background: #27272a !important;
             color: #f4f4f5 !important;
         }
