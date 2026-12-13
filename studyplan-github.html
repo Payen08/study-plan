@@ -19066,9 +19066,9 @@ ${(ctx.relevantNotes || []).length
             const buddy = ensureAiBuddyState();
             const history = buddy.messages.slice(-12);
             const last = history[history.length - 1];
-            const cleanHistory = (last?.role === 'user' && last.content === userMessage)
+            const cleanHistory = ((last?.role === 'user' && last.content === userMessage)
                 ? history.slice(0, -1)
-                : history;
+                : history).filter(msg => !/^\{\s*"id":\s*"chatcmpl-/.test(String(msg?.content || '').trim()));
             return [
                 { role: 'system', content: buildAiSystemPrompt(ctx) },
                 ...cleanHistory.map(msg => ({ role: msg.role, content: msg.content })),
@@ -19190,6 +19190,26 @@ ${(ctx.relevantNotes || []).length
             return headers;
         }
 
+        function isOllamaEndpoint(endpoint) {
+            try {
+                const url = new URL(endpoint);
+                return isLocalAiEndpoint(endpoint) && (url.port === '11434' || url.pathname.startsWith('/api/chat'));
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function buildOllamaNativeRequest(userMessage, ctx) {
+            const request = buildAiApiRequest(userMessage, ctx);
+            return {
+                model: request.model,
+                messages: request.messages,
+                stream: false,
+                think: false,
+                options: { num_ctx: 16384 }
+            };
+        }
+
         function buildOpenAiCompatibleRequest(userMessage, ctx, endpoint = '') {
             const request = buildAiApiRequest(userMessage, ctx);
             const body = {
@@ -19254,13 +19274,15 @@ ${(ctx.relevantNotes || []).length
             const rawContent = (typeof data.reply === 'string' && data.reply)
                 || (typeof data.content === 'string' && data.content)
                 || (typeof data.message === 'string' && data.message)
+                || (typeof data.message?.content === 'string' && data.message.content)
                 || (typeof data.text === 'string' && data.text)
                 || (typeof msg?.content === 'string' && msg.content)
                 || (typeof data.choices?.[0]?.text === 'string' && data.choices[0].text)
                 || '';
             const cleaned = stripAiThinkTags(rawContent);
             if (cleaned) return cleaned;
-            const reasoning = (typeof msg?.reasoning_content === 'string' && msg.reasoning_content)
+            const reasoning = (typeof data.message?.thinking === 'string' && data.message.thinking)
+                || (typeof msg?.reasoning_content === 'string' && msg.reasoning_content)
                 || (typeof msg?.reasoning === 'string' && msg.reasoning)
                 || '';
             return reasoning.trim();
@@ -19291,12 +19313,17 @@ ${(ctx.relevantNotes || []).length
             const cfg = getAiModelConfig();
             setAiApiStatus('checking', `正在请求 ${cfg.model}`, { model: cfg.model });
             const useSupabaseBuddyPayload = isSupabaseStudyBuddyEndpoint(endpoint);
-            const response = await fetch(endpoint, {
+            const useOllamaNative = isOllamaEndpoint(configuredEndpoint);
+            const finalEndpoint = useOllamaNative ? `${new URL(configuredEndpoint).origin}/api/chat` : endpoint;
+            const requestBody = useSupabaseBuddyPayload
+                ? buildAiApiRequest(userMessage, ctx)
+                : (useOllamaNative
+                    ? buildOllamaNativeRequest(userMessage, ctx)
+                    : buildOpenAiCompatibleRequest(userMessage, ctx, endpoint));
+            const response = await fetch(finalEndpoint, {
                 method: 'POST',
-                headers: buildAiApiHeaders(endpoint, apiKey),
-                body: JSON.stringify(useSupabaseBuddyPayload
-                    ? buildAiApiRequest(userMessage, ctx)
-                    : buildOpenAiCompatibleRequest(userMessage, ctx, endpoint)),
+                headers: buildAiApiHeaders(finalEndpoint, apiKey),
+                body: JSON.stringify(requestBody),
                 signal
             });
             const contentType = response.headers.get('content-type') || '';
