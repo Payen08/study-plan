@@ -9953,6 +9953,10 @@
         </div>
         <div id="ai-buddy-messages" class="ai-messages"></div>
         <div id="ai-quick-row" class="ai-quick-row">
+            <label class="ai-chat-model-pill" title="切换当前对话模型">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h6v6H9z"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+                <select id="ai-chat-model-select" class="ai-chat-model-select" aria-label="切换模型" onchange="selectAiChatModel(this.value)"></select>
+            </label>
             <button class="ai-quick-chip" onclick="aiQuickPrompt('今天没状态')">今天没状态</button>
             <button class="ai-quick-chip" onclick="aiQuickPrompt('进度够吗')">进度够吗</button>
             <button class="ai-quick-chip" onclick="aiQuickPrompt('复盘本周')">复盘本周</button>
@@ -18590,6 +18594,98 @@
             else localStorage.removeItem(storageKey);
         }
 
+        function renderAiChatModelSelect() {
+            const sel = document.getElementById('ai-chat-model-select');
+            if (!sel) return;
+            const buddy = ensureAiBuddyState();
+            const conns = ensureAiConnectionProfiles(buddy);
+            const activeMode = buddy.connectionMode === 'local' ? 'local' : 'cloud';
+            const activePreset = buddy.modelPreset === 'pro' ? 'pro' : 'flash';
+            const cloudFlash = (conns.cloud?.flash || DEFAULT_AI_BUDDY.models.flash).trim();
+            const cloudPro = (conns.cloud?.pro || DEFAULT_AI_BUDDY.models.pro).trim();
+            const localCurrent = (conns.local?.flash || '').trim();
+            const detected = Array.isArray(conns.local?.detectedModels) ? conns.local.detectedModels : [];
+            const localList = [...new Set([localCurrent, ...detected].filter(Boolean))];
+
+            const groups = [];
+            if (localList.length) {
+                groups.push(`<optgroup label="本地模型">${localList.map(m =>
+                    `<option value="local::${escapeHtml(m)}">${escapeHtml(m)}</option>`
+                ).join('')}</optgroup>`);
+            }
+            const cloudOpts = [`<option value="cloud::flash">Flash · ${escapeHtml(cloudFlash)}</option>`];
+            if (cloudPro && cloudPro !== cloudFlash) {
+                cloudOpts.push(`<option value="cloud::pro">Pro · ${escapeHtml(cloudPro)}</option>`);
+            }
+            groups.push(`<optgroup label="云端 API">${cloudOpts.join('')}</optgroup>`);
+            sel.innerHTML = groups.join('');
+
+            const targetVal = activeMode === 'local'
+                ? `local::${localCurrent || localList[0] || ''}`
+                : `cloud::${(activePreset === 'pro' && cloudPro !== cloudFlash) ? 'pro' : 'flash'}`;
+            if (Array.from(sel.options).some(o => o.value === targetVal)) {
+                sel.value = targetVal;
+            }
+        }
+
+        let localModelsSilentFetched = false;
+        async function refreshLocalModelsSilently() {
+            if (localModelsSilentFetched) return;
+            localModelsSilentFetched = true;
+            const buddy = ensureAiBuddyState();
+            const conns = ensureAiConnectionProfiles(buddy);
+            const ep = (conns.local?.apiEndpoint || '').trim();
+            if (!ep || !isLocalAiEndpoint(ep)) return;
+            try {
+                const origin = new URL(ep).origin;
+                const res = await fetch(`${origin}/api/tags`, { method: 'GET' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!Array.isArray(data?.models)) return;
+                const clean = [...new Set(
+                    data.models
+                        .map(m => m.name || m.model || m.id)
+                        .filter(id => id && !/^llamacpp:[0-9a-f]{16,}/i.test(id))
+                )];
+                if (clean.length) {
+                    conns.local.detectedModels = clean;
+                    renderAiChatModelSelect();
+                }
+            } catch (_) {}
+        }
+
+        window.selectAiChatModel = (rawVal) => {
+            const val = String(rawVal || '');
+            const idx = val.indexOf('::');
+            if (idx <= 0) return;
+            const mode = val.slice(0, idx);
+            const target = val.slice(idx + 2);
+            const buddy = ensureAiBuddyState();
+            const conns = ensureAiConnectionProfiles(buddy);
+            if (mode === 'local') {
+                buddy.connectionMode = 'local';
+                conns.local.flash = target;
+                conns.local.pro = target;
+                buddy.apiEndpoint = conns.local.apiEndpoint || 'http://127.0.0.1:11434/v1';
+                buddy.models = { flash: target, pro: target };
+                buddy.modelPreset = 'flash';
+                showToast(`已切换本地模型：${target}`);
+            } else {
+                buddy.connectionMode = 'cloud';
+                buddy.modelPreset = target === 'pro' ? 'pro' : 'flash';
+                buddy.apiEndpoint = conns.cloud.apiEndpoint || AI_API_ENDPOINT;
+                buddy.models = {
+                    flash: conns.cloud.flash || DEFAULT_AI_BUDDY.models.flash,
+                    pro: conns.cloud.pro || DEFAULT_AI_BUDDY.models.pro
+                };
+                showToast(`已切换云端模型：${buddy.models[buddy.modelPreset]}`);
+            }
+            if (buddy.apiEndpoint) localStorage.setItem('study_ai_api_endpoint', buddy.apiEndpoint);
+            renderAiChatModelSelect();
+            renderAiConnectionStatus();
+            save();
+        };
+
         window.switchAiSettingsTab = (tab) => {
             const isProfile = tab === 'profile';
             document.getElementById('ai-tab-model')?.classList.toggle('active', !isProfile);
@@ -18661,6 +18757,8 @@
             renderAiContextStrip(ctx);
             fillAiProfileForm();
             renderAiModelControls();
+            renderAiChatModelSelect();
+            refreshLocalModelsSilently();
             renderAiMessages();
             renderAiSendButton();
         }
@@ -19747,6 +19845,7 @@ ${(ctx.relevantNotes || []).length
                         } else if (Array.isArray(data?.models)) {
                             models = data.models.map(m => m.name || m.model || m.id).filter(Boolean);
                         }
+                        models = [...new Set(models.filter(id => !/^llamacpp:[0-9a-f]{16,}/i.test(id)))];
                         if (models.length) break;
                     } catch (e) {
                         lastErr = e?.message || String(e);
@@ -19759,6 +19858,12 @@ ${(ctx.relevantNotes || []).length
                         : '';
                     showToast(`未获取到模型列表${lastErr ? '：' + lastErr : ''}${localTip}`);
                     return;
+                }
+                const buddy = ensureAiBuddyState();
+                const conns = ensureAiConnectionProfiles(buddy);
+                if (isLocalAiEndpoint(rawEndpoint)) {
+                    conns.local.detectedModels = models.slice(0, 20);
+                    renderAiChatModelSelect();
                 }
                 const flashInput = document.getElementById('ai-profile-model-flash');
                 const proInput = document.getElementById('ai-profile-model-pro');
@@ -20666,6 +20771,60 @@ ${(ctx.relevantNotes || []).length
         #ai-buddy-panel .ai-close-btn:hover {
             background: var(--field-hover, #e4e4e7) !important;
             color: var(--foreground, #18181b) !important;
+        }
+        #ai-buddy-messages .ai-stop-btn {
+            display: inline-flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 5px !important;
+            height: 28px !important;
+            padding: 0 11px !important;
+            border-radius: 999px !important;
+            border: none !important;
+            background: rgba(239, 68, 68, 0.10) !important;
+            color: #ef4444 !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            line-height: 1 !important;
+            white-space: nowrap !important;
+            cursor: pointer !important;
+            transition: background 0.15s ease !important;
+        }
+        #ai-buddy-messages .ai-stop-btn:hover {
+            background: rgba(239, 68, 68, 0.18) !important;
+        }
+        #ai-buddy-panel .ai-chat-model-pill {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 5px !important;
+            height: 28px !important;
+            padding: 0 8px 0 10px !important;
+            border-radius: 999px !important;
+            background: rgba(0, 111, 238, 0.09) !important;
+            color: #006fee !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            flex-shrink: 0 !important;
+            cursor: pointer !important;
+        }
+        #ai-buddy-panel .ai-chat-model-select {
+            appearance: none;
+            -webkit-appearance: none;
+            border: none;
+            background: transparent;
+            color: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            max-width: 140px;
+            padding-right: 4px;
+            text-overflow: ellipsis;
+        }
+        body.dark-mode #ai-buddy-panel .ai-chat-model-pill {
+            background: rgba(59, 130, 246, 0.18) !important;
+            color: #93c5fd !important;
         }
         #ai-buddy-messages .ai-copy-btn {
             display: inline-flex !important;
