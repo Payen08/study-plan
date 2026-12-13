@@ -9976,29 +9976,73 @@
                 </span>
                 <span>AI 设置</span>
             </div>
+            <div class="ai-settings-tabs" role="tablist" aria-label="设置分组">
+                <button type="button" id="ai-tab-model" class="ai-settings-tab active" onclick="switchAiSettingsTab('model')">模型连接</button>
+                <button type="button" id="ai-tab-profile" class="ai-settings-tab" onclick="switchAiSettingsTab('profile')">备考资料</button>
+            </div>
             <button type="button" class="ai-close-btn" onclick="closeAiProfile()" title="关闭" aria-label="关闭">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
         </div>
         <div class="ai-modal-body">
-            <div class="ai-controls-row">
-                <div class="ai-status-wrap">
-                    <div id="ai-connection-status" class="ai-status-pill missing" title="AI API 连接状态">
-                        <span class="ai-status-dot"></span>
-                        <span id="ai-connection-status-text">未配置</span>
+            <div id="ai-pane-model" class="ai-settings-pane">
+                <div class="ai-conn-header">
+                    <div class="ai-conn-mode-seg" role="tablist" aria-label="模型连接模式">
+                        <button type="button" id="ai-conn-mode-cloud" class="ai-conn-mode-btn active" onclick="switchAiConnectionMode('cloud')">云端 API</button>
+                        <button type="button" id="ai-conn-mode-local" class="ai-conn-mode-btn" onclick="switchAiConnectionMode('local')">本地模型</button>
                     </div>
-                    <button id="ai-test-btn" class="ai-test-btn" onclick="testAiConnection()"
-                        title="测试 AI API 是否可用">测试</button>
+                    <div class="ai-status-wrap">
+                        <div id="ai-connection-status" class="ai-status-pill missing" title="AI API 连接状态">
+                            <span class="ai-status-dot"></span>
+                            <span id="ai-connection-status-text">未配置</span>
+                        </div>
+                        <button type="button" id="ai-test-btn" class="ai-test-btn" onclick="testAiConnection()">测试</button>
+                    </div>
                 </div>
-                <div id="ai-model-segment" class="ai-model-segment" role="group" aria-label="模型接口">
-                    <button id="ai-model-flash" class="ai-model-option" onclick="setAiModelPreset('flash')">Flash</button>
-                    <button id="ai-model-pro" class="ai-model-option" onclick="setAiModelPreset('pro')">Pro</button>
-                    <button id="ai-thinking-toggle" class="ai-model-option ai-thinking-option"
-                        onclick="toggleAiThinkingMode()">思考</button>
+                <div class="ai-model-bar-row">
+                    <div id="ai-preset-row-cloud" class="ai-preset-row" role="group" aria-label="云端预设">
+                        <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('deepseek')">DeepSeek</button>
+                    </div>
+                    <div id="ai-preset-row-local" class="ai-preset-row" role="group" aria-label="本地预设" hidden>
+                        <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('ollama')">Ollama</button>
+                        <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('lmstudio')">LM Studio</button>
+                        <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('local')">vLLM</button>
+                    </div>
+                    <div id="ai-model-segment" class="ai-model-segment" role="group" aria-label="模型模式">
+                        <button type="button" id="ai-model-flash" class="ai-model-option" onclick="setAiModelPreset('flash')">Flash</button>
+                        <button type="button" id="ai-model-pro" class="ai-model-option" onclick="setAiModelPreset('pro')">Pro</button>
+                        <button type="button" id="ai-thinking-toggle" class="ai-model-option ai-thinking-option"
+                            onclick="toggleAiThinkingMode()">思考</button>
+                    </div>
+                </div>
+                <div class="ai-profile-grid">
+                    <label class="ai-profile-field-wide">
+                        <span class="ai-profile-label">接口地址</span>
+                        <div class="ai-api-row">
+                            <input id="ai-profile-api" type="url" class="ai-profile-input"
+                                placeholder="https://api.deepseek.com 或 http://127.0.0.1:11434/v1">
+                            <button type="button" id="ai-detect-models-btn" class="ai-detect-btn" onclick="fetchLocalAiModels()">拉取模型</button>
+                        </div>
+                        <div id="ai-local-models-list" class="ai-local-models-row" hidden></div>
+                    </label>
+                    <label class="ai-profile-field-wide">
+                        <span class="ai-profile-label">API Key</span>
+                        <input id="ai-profile-key" type="password" class="ai-profile-input" autocomplete="off"
+                            placeholder="sk-...（本地模型可留空）">
+                    </label>
+                    <label>
+                        <span class="ai-profile-label">Flash 模型</span>
+                        <input id="ai-profile-model-flash" type="text" class="ai-profile-input"
+                            placeholder="deepseek-chat">
+                    </label>
+                    <label>
+                        <span class="ai-profile-label">Pro 模型</span>
+                        <input id="ai-profile-model-pro" type="text" class="ai-profile-input"
+                            placeholder="deepseek-reasoner">
+                    </label>
                 </div>
             </div>
-            <div class="ai-profile-section">
-                <div class="ai-profile-section-title">备考资料</div>
+            <div id="ai-pane-profile" class="ai-settings-pane" hidden>
                 <div class="ai-profile-grid">
                     <label>
                         <span class="ai-profile-label">考试日期</span>
@@ -10032,54 +10076,11 @@
                     </label>
                 </div>
             </div>
-            <div class="ai-profile-section">
-                <div class="ai-conn-header">
-                    <div class="ai-profile-section-title" style="margin-bottom:0 !important;">模型连接</div>
-                    <div class="ai-conn-mode-seg" role="tablist" aria-label="模型连接模式">
-                        <button type="button" id="ai-conn-mode-cloud" class="ai-conn-mode-btn active" onclick="switchAiConnectionMode('cloud')">云端 API</button>
-                        <button type="button" id="ai-conn-mode-local" class="ai-conn-mode-btn" onclick="switchAiConnectionMode('local')">本地模型</button>
-                    </div>
-                </div>
-                <div id="ai-preset-row-cloud" class="ai-preset-row" role="group" aria-label="云端预设">
-                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('deepseek')">DeepSeek</button>
-                </div>
-                <div id="ai-preset-row-local" class="ai-preset-row" role="group" aria-label="本地预设" hidden>
-                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('ollama')">Ollama (11434)</button>
-                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('lmstudio')">LM Studio (1234)</button>
-                    <button type="button" class="ai-preset-chip" onclick="applyAiEndpointPreset('local')">vLLM / Local (8000)</button>
-                </div>
-                <div class="ai-profile-grid">
-                    <label class="ai-profile-field-wide">
-                        <span class="ai-profile-label">AI 接口地址</span>
-                        <div class="ai-api-row">
-                            <input id="ai-profile-api" type="url" class="ai-profile-input"
-                                placeholder="https://api.deepseek.com 或 http://127.0.0.1:11434/v1">
-                            <button type="button" id="ai-detect-models-btn" class="ai-detect-btn" onclick="fetchLocalAiModels()" title="拉取可用模型">拉取模型</button>
-                        </div>
-                        <div id="ai-local-models-list" class="ai-local-models-row" hidden></div>
-                    </label>
-                    <label class="ai-profile-field-wide">
-                        <span class="ai-profile-label">API Key</span>
-                        <input id="ai-profile-key" type="password" class="ai-profile-input" autocomplete="off"
-                            placeholder="sk-...（本地模型可留空）">
-                    </label>
-                    <label>
-                        <span class="ai-profile-label">Flash 模型</span>
-                        <input id="ai-profile-model-flash" type="text" class="ai-profile-input"
-                            placeholder="deepseek-chat">
-                    </label>
-                    <label>
-                        <span class="ai-profile-label">Pro 模型</span>
-                        <input id="ai-profile-model-pro" type="text" class="ai-profile-input"
-                            placeholder="deepseek-reasoner">
-                    </label>
-                </div>
-            </div>
         </div>
         <div class="ai-modal-foot">
             <button type="button" class="ai-modal-cancel-btn" onclick="closeAiProfile()">取消</button>
             <button type="button" class="ai-profile-save-btn" onclick="saveAiProfile()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
                 <span>保存</span>
             </button>
         </div>
@@ -18552,6 +18553,16 @@
             else localStorage.removeItem(storageKey);
         }
 
+        window.switchAiSettingsTab = (tab) => {
+            const isProfile = tab === 'profile';
+            document.getElementById('ai-tab-model')?.classList.toggle('active', !isProfile);
+            document.getElementById('ai-tab-profile')?.classList.toggle('active', isProfile);
+            const modelPane = document.getElementById('ai-pane-model');
+            const profilePane = document.getElementById('ai-pane-profile');
+            if (modelPane) modelPane.hidden = isProfile;
+            if (profilePane) profilePane.hidden = !isProfile;
+        };
+
         window.switchAiConnectionMode = (nextMode) => {
             const buddy = ensureAiBuddyState();
             ensureAiConnectionProfiles(buddy);
@@ -20678,6 +20689,73 @@ ${(ctx.relevantNotes || []).length
             overflow-y: auto;
             padding: 16px 20px;
         }
+        #ai-profile-drawer .ai-settings-tabs {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px;
+            border-radius: 999px;
+            background: var(--surface-secondary, #f4f4f5);
+            gap: 2px;
+        }
+        #ai-profile-drawer .ai-settings-tab {
+            height: 28px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: var(--muted, #71717a);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        #ai-profile-drawer .ai-settings-tab.active {
+            background: var(--surface, #ffffff);
+            color: var(--foreground, #11181c);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10);
+        }
+        #ai-profile-drawer .ai-model-bar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        #ai-profile-drawer .ai-preset-row {
+            margin-bottom: 0 !important;
+        }
+        #ai-profile-drawer .ai-status-pill,
+        #ai-profile-drawer .ai-test-btn {
+            height: 30px !important;
+            border-radius: 999px !important;
+            border: none !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            padding: 0 12px !important;
+        }
+        #ai-profile-drawer .ai-test-btn {
+            color: #006fee !important;
+            background: rgba(0, 111, 238, 0.10) !important;
+            cursor: pointer !important;
+        }
+        #ai-profile-drawer .ai-test-btn:hover {
+            background: rgba(0, 111, 238, 0.16) !important;
+        }
+        #ai-profile-drawer .ai-model-segment {
+            padding: 3px !important;
+            border-radius: 999px !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            border: none !important;
+            gap: 2px !important;
+        }
+        #ai-profile-drawer .ai-model-option {
+            height: 26px !important;
+            padding: 0 11px !important;
+            border-radius: 999px !important;
+            font-size: 12px !important;
+        }
         #ai-profile-drawer .ai-modal-foot {
             display: flex;
             align-items: center;
@@ -20687,19 +20765,64 @@ ${(ctx.relevantNotes || []).length
             border-top: 1px solid var(--border, #e4e4e7);
             flex-shrink: 0;
         }
-        #ai-profile-drawer .ai-modal-cancel-btn {
-            height: 38px;
-            padding: 0 16px;
-            border-radius: 12px;
-            border: none;
-            background: var(--surface-secondary, #f4f4f5);
-            color: var(--foreground, #27272a);
-            font-size: 13.5px;
-            font-weight: 600;
-            cursor: pointer;
+        body.hero-ui #ai-profile-drawer .ai-modal-cancel-btn,
+        body.hero-ui #ai-profile-drawer .ai-profile-save-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 6px !important;
+            height: 38px !important;
+            min-height: 38px !important;
+            margin: 0 !important;
+            padding: 0 18px !important;
+            border-radius: 12px !important;
+            border: none !important;
+            font-size: 13.5px !important;
+            font-weight: 600 !important;
+            line-height: 1 !important;
+            box-sizing: border-box !important;
+            box-shadow: none !important;
+            cursor: pointer !important;
         }
-        #ai-profile-drawer .ai-modal-cancel-btn:hover {
-            background: var(--field-hover, #e4e4e7);
+        body.hero-ui #ai-profile-drawer .ai-modal-cancel-btn {
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #27272a) !important;
+        }
+        body.hero-ui #ai-profile-drawer .ai-modal-cancel-btn:hover {
+            background: var(--field-hover, #e4e4e7) !important;
+        }
+        body.hero-ui #ai-profile-drawer .ai-profile-save-btn {
+            background: var(--accent, #006fee) !important;
+            color: #ffffff !important;
+        }
+        body.hero-ui #ai-profile-drawer .ai-profile-save-btn:hover {
+            opacity: 0.92 !important;
+        }
+        body.hero-ui #ai-profile-drawer #ai-profile-api,
+        body.hero-ui:not(.dark-mode) #ai-profile-drawer #ai-profile-api {
+            background: var(--surface-secondary, #f4f4f5) !important;
+            border: 1.5px solid transparent !important;
+            border-radius: 12px !important;
+            height: 40px !important;
+            padding: 0 12px !important;
+            box-shadow: none !important;
+        }
+        body.hero-ui #ai-profile-drawer #ai-profile-api:focus {
+            background: var(--surface, #ffffff) !important;
+            border-color: var(--accent, #006fee) !important;
+        }
+        body.dark-mode #ai-profile-drawer .ai-settings-tabs,
+        body.dark-mode #ai-profile-drawer .ai-model-segment,
+        body.dark-mode #ai-profile-drawer .ai-status-pill {
+            background: #27272a !important;
+        }
+        body.dark-mode #ai-profile-drawer .ai-settings-tab.active {
+            background: #3f3f46 !important;
+            color: #fafafa !important;
+        }
+        body.dark-mode #ai-profile-drawer #ai-profile-api {
+            background: #27272a !important;
+            color: #f4f4f5 !important;
         }
         #ai-profile-drawer .ai-profile-section {
             background: transparent !important;
