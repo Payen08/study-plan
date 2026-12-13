@@ -19189,13 +19189,18 @@ ${(ctx.relevantNotes || []).length
             return headers;
         }
 
-        function buildOpenAiCompatibleRequest(userMessage, ctx) {
+        function buildOpenAiCompatibleRequest(userMessage, ctx, endpoint = '') {
             const request = buildAiApiRequest(userMessage, ctx);
-            return {
+            const body = {
                 model: request.model,
                 messages: request.messages,
                 stream: false
             };
+            // Disable verbose thinking-only output on local Ollama models (e.g. qwen3.5 / gemma4) for fast direct answers
+            if (endpoint && isLocalAiEndpoint(endpoint)) {
+                body.think = false;
+            }
+            return body;
         }
 
         function buildAiApiRequest(userMessage, ctx = buildAiStudyContext()) {
@@ -19237,16 +19242,27 @@ ${(ctx.relevantNotes || []).length
             };
         }
 
+        function stripAiThinkTags(text) {
+            return String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        }
+
         function pickAiResponseText(data) {
-            if (typeof data === 'string') return data;
+            if (typeof data === 'string') return stripAiThinkTags(data);
             if (!data || typeof data !== 'object') return '';
-            return data.reply
-                || data.content
-                || data.message
-                || data.text
-                || data.choices?.[0]?.message?.content
-                || data.choices?.[0]?.text
+            const msg = data.choices?.[0]?.message;
+            const rawContent = (typeof data.reply === 'string' && data.reply)
+                || (typeof data.content === 'string' && data.content)
+                || (typeof data.message === 'string' && data.message)
+                || (typeof data.text === 'string' && data.text)
+                || (typeof msg?.content === 'string' && msg.content)
+                || (typeof data.choices?.[0]?.text === 'string' && data.choices[0].text)
                 || '';
+            const cleaned = stripAiThinkTags(rawContent);
+            if (cleaned) return cleaned;
+            const reasoning = (typeof msg?.reasoning_content === 'string' && msg.reasoning_content)
+                || (typeof msg?.reasoning === 'string' && msg.reasoning)
+                || '';
+            return reasoning.trim();
         }
 
         function summarizeAiActionForChat(data) {
@@ -19279,7 +19295,7 @@ ${(ctx.relevantNotes || []).length
                 headers: buildAiApiHeaders(endpoint, apiKey),
                 body: JSON.stringify(useSupabaseBuddyPayload
                     ? buildAiApiRequest(userMessage, ctx)
-                    : buildOpenAiCompatibleRequest(userMessage, ctx)),
+                    : buildOpenAiCompatibleRequest(userMessage, ctx, endpoint)),
                 signal
             });
             const contentType = response.headers.get('content-type') || '';
