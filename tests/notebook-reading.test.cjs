@@ -460,6 +460,14 @@ test('Markdown TTS extracts clean spoken segments and prioritizes Microsoft Neur
     assert.equal(c.findNotebookTtsSegmentIndex(segments, '💡 坚持系统观念'), 3);
     assert.equal(c.findNotebookTtsSegmentIndex(segments, '⭐⭐⭐ 触发词：矛盾与发展'), 2);
 
+    // Repeated text in a lower paragraph must anchor to the exact DOM block, never jump back to an earlier match
+    const p1 = { tagName: 'P', closest: () => p1, contains: n => n === p1 };
+    const p2 = { tagName: 'P', closest: () => p2, contains: n => n === p2 };
+    const repeatedSegs = ['方法论：坚持联系的观点。', '方法论：坚持发展的观点。'];
+    repeatedSegs._els = [p1, p2];
+    assert.equal(c.findNotebookTtsSegmentIndex(repeatedSegs, '方法论', { startEl: p2 }), 1);
+    assert.equal(c.findNotebookTtsSegmentIndex(repeatedSegs, '方法论', { prefix: '', suffix: '：坚持发展的观点' }), 1);
+
     const xiaoxiao = c.pickMicrosoftNeuralVoice('zh-CN-XiaoxiaoNeural');
     assert.match(xiaoxiao.name, /Microsoft Xiaoxiao Online \(Natural\)/);
     const yunxi = c.pickMicrosoftNeuralVoice('zh-CN-YunxiNeural');

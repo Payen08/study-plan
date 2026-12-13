@@ -14324,7 +14324,10 @@
             const prefix = startOffset > 0 ? full.slice(Math.max(0, startOffset - 24), startOffset) : '';
             const suffix = startOffset !== -1 ? full.slice(startOffset + quote.length, startOffset + quote.length + 24) : '';
             const rect = range.getBoundingClientRect();
-            return { quote, prefix, suffix, startOffset, rect };
+            const startEl = range.startContainer?.nodeType === 1
+                ? range.startContainer
+                : (range.startContainer?.parentElement || null);
+            return { quote, prefix, suffix, startOffset, rect, startEl };
         }
 
         function updateNotebookSelectionToolbar() {
@@ -15487,10 +15490,62 @@
             });
         }
 
-        function findNotebookTtsSegmentIndex(segments, quote) {
+        function findNotebookTtsSegmentIndex(segments, quote, anchor = null) {
             const norm = s => stripSpokenDecorations(s).replace(/\s+/g, '');
             const q = norm(quote);
-            if (!q || !Array.isArray(segments) || !segments.length) return -1;
+            if (!Array.isArray(segments) || !segments.length) return -1;
+
+            // 1. 优先按选区/批注所在的真实 DOM 块精准定位（彻底避免重名段落跳回前文）
+            const startEl = anchor?.startEl || null;
+            const els = Array.isArray(segments._els) ? segments._els : null;
+            if (startEl && els && els.length === segments.length) {
+                const blockEl = startEl.closest?.('h1, h2, h3, h4, h5, h6, p, li, blockquote, tr') || startEl;
+                let candidateIdxs = [];
+                for (let i = 0; i < els.length; i++) {
+                    if (els[i] === blockEl) candidateIdxs.push(i);
+                }
+                if (!candidateIdxs.length) {
+                    // 兜底：选区在某个块内部时，取最深层包含它的块
+                    let deepestEl = null;
+                    for (let i = 0; i < els.length; i++) {
+                        const el = els[i];
+                        if (el && typeof el.contains === 'function' && el.contains(startEl)) {
+                            if (!deepestEl || deepestEl.contains(el)) deepestEl = el;
+                        }
+                    }
+                    if (deepestEl) {
+                        for (let i = 0; i < els.length; i++) {
+                            if (els[i] === deepestEl) candidateIdxs.push(i);
+                        }
+                    }
+                }
+                if (candidateIdxs.length) {
+                    if (q) {
+                        const exact = candidateIdxs.find(i => norm(segments[i]).includes(q));
+                        if (exact !== undefined) return exact;
+                        const head = q.slice(0, Math.min(12, q.length));
+                        if (head.length >= 2) {
+                            const byHead = candidateIdxs.find(i => norm(segments[i]).includes(head));
+                            if (byHead !== undefined) return byHead;
+                        }
+                    }
+                    return candidateIdxs[0];
+                }
+            }
+
+            if (!q) return -1;
+
+            // 2. 无 DOM 锚点时，优先结合前后文（prefix/suffix）消歧
+            const pre = norm(anchor?.prefix || '').slice(-10);
+            const suf = norm(anchor?.suffix || '').slice(0, 10);
+            if (pre || suf) {
+                const ctxIdx = segments.findIndex(seg => {
+                    const ns = norm(seg);
+                    return (pre && ns.includes(pre + q)) || (suf && ns.includes(q + suf));
+                });
+                if (ctxIdx !== -1) return ctxIdx;
+            }
+
             let idx = segments.findIndex(seg => norm(seg).includes(q));
             if (idx !== -1) return idx;
             const head = q.slice(0, Math.min(18, q.length));
@@ -15660,13 +15715,13 @@
             updateNotebookTtsBarUI();
         };
 
-        function speakNotebookFromQuote(quote) {
-            if (!quote) return;
+        function speakNotebookFromQuote(quote, anchor = null) {
+            if (!quote && !anchor?.startEl) return;
             const allSegments = extractNotebookReadableSegments(getCurrentNotebookEntry(), notebookEditor);
-            const idx = findNotebookTtsSegmentIndex(allSegments, quote);
+            const idx = findNotebookTtsSegmentIndex(allSegments, quote, anchor);
             if (idx !== -1) {
                 startNotebookTts(allSegments, idx);
-            } else {
+            } else if (quote) {
                 startNotebookTts(splitSpokenSegments(quote), 0);
             }
         }
@@ -15676,7 +15731,7 @@
             if (!sel?.quote) return;
             hideNotebookSelectionPopovers();
             window.getSelection?.()?.removeAllRanges?.();
-            speakNotebookFromQuote(sel.quote);
+            speakNotebookFromQuote(sel.quote, sel);
         };
 
         window.speakNotebookSelection = window.speakNotebookFromSelection;
@@ -15684,8 +15739,14 @@
         window.speakActiveAnnotation = () => {
             const ann = getCurrentNotebookAnnotations().find(a => a.id === notebookActiveAnnId);
             if (!ann?.quote) return;
+            const markEl = notebookEditor?.querySelector?.(`mark[data-ann-id="${ann.id}"]`) || null;
             hideNotebookSelectionPopovers();
-            speakNotebookFromQuote(ann.quote);
+            speakNotebookFromQuote(ann.quote, {
+                startEl: markEl,
+                prefix: ann.prefix || '',
+                suffix: ann.suffix || '',
+                startOffset: ann.startOffset
+            });
         };
 
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
