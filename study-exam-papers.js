@@ -22,6 +22,14 @@
         { id: 'thick', label: '粗', factor: 0.0085 }
     ];
 
+    const HISTORY_LIMIT = 60;
+    const PAPER_STYLES = [
+        { id: 'dot', label: '点阵' },
+        { id: 'lined', label: '横线' },
+        { id: 'grid', label: '方格' },
+        { id: 'blank', label: '空白' }
+    ];
+
     const state = {
         dbPromise: null,
         pdfJsPromise: null,
@@ -53,8 +61,10 @@
         zoomHudTimer: null,
         relinkTargetKey: null,
         activeBlobUrl: null,
-        strokesByPage: new Map(), // pageNum -> Stroke[]
-        redoByPage: new Map(),    // pageNum -> Stroke[]
+        strokesByPage: new Map(),     // pageNum -> Stroke[]
+        undoStackByPage: new Map(),   // pageNum -> Stroke[][]
+        redoStackByPage: new Map(),   // pageNum -> Stroke[][]
+        redoByPage: new Map(),        // legacy compat
         renderToken: 0,
         cloudSyncTimer: null
     };
@@ -653,10 +663,23 @@
                 width: 100%;
                 height: 100%;
                 background-color: #ffffff;
-                background-image: radial-gradient(rgba(15, 23, 42, 0.11) 1px, transparent 1px);
+                background-image: radial-gradient(rgba(15, 23, 42, 0.13) 1px, transparent 1px);
                 background-size: 24px 24px;
                 user-select: none;
                 -webkit-user-select: none;
+            }
+            .ep-board-sheet.style-lined {
+                background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(15, 23, 42, 0.09) 31px, rgba(15, 23, 42, 0.09) 32px);
+                background-size: 100% 32px;
+            }
+            .ep-board-sheet.style-grid {
+                background-image:
+                    linear-gradient(to right, rgba(15, 23, 42, 0.07) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(15, 23, 42, 0.07) 1px, transparent 1px);
+                background-size: 24px 24px;
+            }
+            .ep-board-sheet.style-blank {
+                background-image: none;
             }
             .ep-docx-sheet {
                 background: #ffffff;
@@ -739,6 +762,54 @@
             #exam-paper-modal.ep-immersive .ep-stage {
                 padding-top: calc(14px + env(safe-area-inset-top, 0px));
                 padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+            }
+            .ep-immersive-pill {
+                position: absolute;
+                right: calc(14px + env(safe-area-inset-right, 0px));
+                bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+                z-index: 35;
+                display: none;
+                align-items: center;
+                gap: 4px;
+                padding: 4px;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.90);
+                border: 1px solid rgba(15, 23, 42, 0.10);
+                box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+            }
+            body.dark-mode .ep-immersive-pill {
+                background: rgba(24, 24, 27, 0.88);
+                border-color: rgba(255, 255, 255, 0.12);
+            }
+            #exam-paper-modal.ep-immersive .ep-immersive-pill {
+                display: inline-flex;
+            }
+            .ep-immersive-pill button {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
+                height: 32px;
+                min-width: 32px;
+                padding: 0 10px;
+                border-radius: 999px;
+                border: none;
+                background: transparent;
+                color: var(--foreground, #18181b);
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .ep-immersive-pill button:hover {
+                background: var(--surface-secondary, #f4f4f5);
+            }
+            body.dark-mode .ep-immersive-pill button {
+                color: #f4f4f5;
+            }
+            body.dark-mode .ep-immersive-pill button:hover {
+                background: #27272a;
             }
             .ep-spread.ep-zooming {
                 transform-origin: center top;
@@ -866,11 +937,17 @@
                             <button type="button" class="ep-seg-btn active" data-mode="single">单页</button>
                             <button type="button" class="ep-seg-btn" data-mode="double">双页</button>
                         </div>
+                        <button type="button" id="ep-paper-style-btn" class="ep-icon-btn" hidden title="切换白板纸张样式（点阵 / 横线 / 方格 / 空白）">
+                            <i class="fas fa-border-all"></i><span>点阵</span>
+                        </button>
                         <button type="button" id="ep-relink-btn" class="ep-icon-btn ep-hide-sm" hidden title="从 iCloud / 本地重新选择新版 PDF，保留全部笔迹">
                             <i class="fas fa-sync-alt"></i><span>更新 PDF</span>
                         </button>
                         <button type="button" id="ep-export-btn" class="ep-icon-btn ep-hide-sm" hidden title="导出当前页批注图">
                             <i class="fas fa-download"></i><span>导出</span>
+                        </button>
+                        <button type="button" id="ep-immersive-btn" class="ep-icon-btn" hidden title="沉浸全屏书写（隐藏工具栏，画笔模式可用）" aria-label="沉浸全屏书写">
+                            <i class="fas fa-eye-slash"></i><span class="ep-hide-sm">沉浸</span>
                         </button>
                         <button type="button" id="ep-fullscreen-btn" class="ep-icon-btn" title="切换全屏 / 窗口模式" aria-label="切换全屏或窗口模式">
                             <i class="fas fa-compress"></i>
@@ -902,6 +979,11 @@
                         </div>
                     </div>
                     <div id="ep-zoom-hud" class="ep-zoom-hud" aria-live="polite">100%</div>
+                    <div id="ep-immersive-pill" class="ep-immersive-pill" role="toolbar" aria-label="沉浸模式快捷栏">
+                        <button type="button" id="ep-imm-undo-btn" title="撤销"><i class="fas fa-undo"></i></button>
+                        <button type="button" id="ep-imm-redo-btn" title="重做"><i class="fas fa-redo"></i></button>
+                        <button type="button" id="ep-imm-exit-btn" title="显示工具栏"><i class="fas fa-eye"></i><span>退出沉浸</span></button>
+                    </div>
                     <div class="ep-footer">
                         <div class="ep-page-nav">
                             <button type="button" id="ep-prev-btn" class="ep-icon-btn" title="上一页"><i class="fas fa-chevron-left"></i></button>
@@ -949,6 +1031,11 @@
         document.getElementById('ep-close-btn').addEventListener('click', close);
         document.getElementById('ep-back-btn').addEventListener('click', showLibrary);
         document.getElementById('ep-fullscreen-btn').addEventListener('click', toggleFullscreen);
+        document.getElementById('ep-immersive-btn').addEventListener('click', () => setImmersive(!state.immersive));
+        document.getElementById('ep-imm-exit-btn').addEventListener('click', () => setImmersive(false));
+        document.getElementById('ep-imm-undo-btn').addEventListener('click', undoCurrentPage);
+        document.getElementById('ep-imm-redo-btn').addEventListener('click', redoCurrentPage);
+        document.getElementById('ep-paper-style-btn').addEventListener('click', cycleWhiteboardPaperStyle);
         document.getElementById('ep-relink-btn').addEventListener('click', () => {
             if (!state.activePaper) return;
             state.relinkTargetKey = state.activePaper.paperKey || normalizePaperKey(state.activePaper.title);
@@ -1172,8 +1259,38 @@
             y: (t1.clientY + t2.clientY) / 2
         });
 
+        let multiTapState = null; // 2-finger tap = Undo, 3-finger tap = Redo
+        let swipeState = null;    // horizontal swipe to turn page
+
         stageEl.addEventListener('touchstart', (e) => {
             if (!state.open || state.step !== 'viewer') return;
+            // Track 1-finger swipe-to-turn-page when not drawing and zoom <= 1.05
+            if (e.touches.length === 1) {
+                const t = e.touches[0];
+                const isStylus = t?.touchType === 'stylus';
+                if (!isStylus && state.zoom <= 1.05 && (state.tool === 'browse' || state.pencilOnly)) {
+                    swipeState = {
+                        startX: t.clientX,
+                        startY: t.clientY,
+                        time: Date.now(),
+                        cancelled: false
+                    };
+                } else {
+                    swipeState = null;
+                }
+            } else {
+                swipeState = null;
+            }
+            // Track 2-finger / 3-finger tap (Undo / Redo)
+            if (e.touches.length === 2 || e.touches.length === 3) {
+                const pts = Array.from(e.touches).map(t => ({ x: t.clientX, y: t.clientY }));
+                multiTapState = {
+                    count: Math.max(multiTapState?.count || 0, e.touches.length),
+                    startTime: multiTapState?.startTime || Date.now(),
+                    startPts: pts,
+                    moved: false
+                };
+            }
             if (e.touches.length === 2) {
                 e.preventDefault();
                 clearTimeout(singleTapTimer);
@@ -1203,6 +1320,13 @@
         }, { passive: false });
 
         stageEl.addEventListener('touchmove', (e) => {
+            if (multiTapState && e.touches.length >= 2) {
+                const movedDist = Math.max(...Array.from(e.touches).map((t, i) => {
+                    const sp = multiTapState.startPts[i] || multiTapState.startPts[0];
+                    return sp ? Math.hypot(t.clientX - sp.x, t.clientY - sp.y) : 0;
+                }));
+                if (movedDist > 14) multiTapState.moved = true;
+            }
             if (!pinchState || e.touches.length !== 2) return;
             e.preventDefault();
             const dist = getTouchDistance(e.touches[0], e.touches[1]);
@@ -1223,6 +1347,43 @@
         }, { passive: false });
 
         const finishPinch = (e) => {
+            // Evaluate 2-finger tap (Undo) / 3-finger tap (Redo) once all fingers lift
+            if (multiTapState && e.touches.length === 0) {
+                const elapsed = Date.now() - multiTapState.startTime;
+                const count = multiTapState.count;
+                const moved = multiTapState.moved;
+                multiTapState = null;
+                if (!moved && elapsed < 280) {
+                    if (count === 2) {
+                        undoCurrentPage();
+                        showZoomHud('已撤销');
+                    } else if (count >= 3) {
+                        redoCurrentPage();
+                        showZoomHud('已重做');
+                    }
+                }
+            }
+            // Evaluate 1-finger horizontal swipe to turn page
+            if (swipeState && e.touches.length === 0 && e.changedTouches?.[0]) {
+                const t = e.changedTouches[0];
+                const dx = t.clientX - swipeState.startX;
+                const dy = t.clientY - swipeState.startY;
+                const dt = Date.now() - swipeState.time;
+                swipeState = null;
+                if (dt < 460 && Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+                    const total = getTotalPages();
+                    const visible = getVisiblePages();
+                    if (dx < 0) {
+                        if (visible[visible.length - 1] < total) {
+                            stepPage(1);
+                        } else if (state.activePaper?.fileKind === 'board') {
+                            addWhiteboardPage();
+                        }
+                    } else if (dx > 0 && visible[0] > 1) {
+                        stepPage(-1);
+                    }
+                }
+            }
             if (!pinchState || e.touches.length >= 2) return;
             pinchState = null;
             lastPinchEndAt = Date.now();
@@ -1525,6 +1686,8 @@
         revokeActiveBlobUrl();
         state.activePaper = null;
         state.strokesByPage.clear();
+        state.undoStackByPage.clear();
+        state.redoStackByPage.clear();
         state.redoByPage.clear();
         releaseSpreadCanvases(document.getElementById('ep-spread'));
         document.getElementById('ep-library-view').hidden = false;
@@ -1533,6 +1696,8 @@
         document.getElementById('ep-view-mode-seg').hidden = true;
         document.getElementById('ep-relink-btn').hidden = true;
         document.getElementById('ep-export-btn').hidden = true;
+        document.getElementById('ep-immersive-btn').hidden = true;
+        document.getElementById('ep-paper-style-btn').hidden = true;
         document.getElementById('ep-add-board-page-btn').hidden = true;
         document.getElementById('ep-header-title').textContent = '试卷库 · PDF 批改';
         renderSubjectFilters();
@@ -1595,6 +1760,8 @@
         state.viewMode = paper.viewMode === 'double' ? 'double' : 'single';
         state.zoom = 1.0;
         state.strokesByPage.clear();
+        state.undoStackByPage.clear();
+        state.redoStackByPage.clear();
         state.redoByPage.clear();
 
         const isDocx = paper.fileKind === 'docx';
@@ -1605,6 +1772,9 @@
         document.getElementById('ep-view-mode-seg').hidden = isDocx;
         document.getElementById('ep-relink-btn').hidden = isBoard;
         document.getElementById('ep-export-btn').hidden = isDocx;
+        document.getElementById('ep-immersive-btn').hidden = false;
+        document.getElementById('ep-paper-style-btn').hidden = !isBoard;
+        syncWhiteboardPaperStyleUI();
         document.getElementById('ep-add-board-page-btn').hidden = !isBoard;
         document.getElementById('ep-header-title').textContent = paper.title || (isBoard ? '自由白板' : (isDocx ? 'Word 试卷' : 'PDF 试卷'));
         document.getElementById('ep-header-badge').textContent = isBoard ? '自由白板' : `${subjectName(paper.subjectType)}${isDocx ? ' · Word' : ''}`;
@@ -1741,15 +1911,40 @@
         if (modal) modal.classList.toggle('ep-immersive', next);
     }
 
-    function showZoomHud(zoomValue) {
+    function showZoomHud(zoomValueOrText) {
         const hud = document.getElementById('ep-zoom-hud');
         if (!hud) return;
-        hud.textContent = `${Math.round(zoomValue * 100)}%`;
+        hud.textContent = typeof zoomValueOrText === 'string'
+            ? zoomValueOrText
+            : `${Math.round(zoomValueOrText * 100)}%`;
         hud.classList.add('show');
         clearTimeout(state.zoomHudTimer);
         state.zoomHudTimer = setTimeout(() => {
             hud.classList.remove('show');
         }, 900);
+    }
+
+    function syncWhiteboardPaperStyleUI() {
+        const btn = document.getElementById('ep-paper-style-btn');
+        if (!btn) return;
+        const cur = state.activePaper?.paperStyle || 'dot';
+        const info = PAPER_STYLES.find(s => s.id === cur) || PAPER_STYLES[0];
+        const span = btn.querySelector('span');
+        if (span) span.textContent = info.label;
+    }
+
+    function cycleWhiteboardPaperStyle() {
+        if (!state.activePaper || state.activePaper.fileKind !== 'board') return;
+        const cur = state.activePaper.paperStyle || 'dot';
+        const idx = PAPER_STYLES.findIndex(s => s.id === cur);
+        const next = PAPER_STYLES[(idx + 1) % PAPER_STYLES.length];
+        state.activePaper.paperStyle = next.id;
+        persistActivePaperMeta();
+        syncWhiteboardPaperStyleUI();
+        document.querySelectorAll('#ep-spread .ep-board-sheet').forEach(el => {
+            el.className = `ep-board-sheet style-${next.id}`;
+        });
+        showZoomHud(`纸张：${next.label}`);
     }
 
     function applyZoomTransform(zoomValue) {
@@ -1773,6 +1968,7 @@
         state.baseSpreadH = spread.offsetHeight || 0;
         spread.style.transform = prevTransform;
         applyZoomTransform(state.zoom);
+        syncHistoryButtons();
     }
 
     function scheduleCrispPdfRefresh() {
@@ -1917,7 +2113,7 @@
                 wrap.style.height = `${cssH}px`;
 
                 const sheet = document.createElement('div');
-                sheet.className = 'ep-board-sheet';
+                sheet.className = `ep-board-sheet style-${state.activePaper.paperStyle || 'dot'}`;
 
                 const inkCanvas = document.createElement('canvas');
                 inkCanvas.className = 'ep-ink-canvas';
@@ -2131,6 +2327,7 @@
         let activePointerId = null;
         let currentStroke = null;
         let erasing = false;
+        let eraserSnapTaken = false;
         let redrawRaf = 0;
 
         const scheduleRedraw = () => {
@@ -2163,11 +2360,15 @@
                     const strokes = getPageStrokes(pageNum);
                     const idx = strokes.lastIndexOf(currentStroke);
                     if (idx !== -1) strokes.splice(idx, 1);
+                    const undoStack = state.undoStackByPage.get(pageNum);
+                    if (undoStack && undoStack.length) undoStack.pop();
+                    syncHistoryButtons();
                     redrawInkCanvas(canvas, pageNum);
                 }
                 activePointerId = null;
                 currentStroke = null;
                 erasing = false;
+                eraserSnapTaken = false;
             }
         }, { passive: false });
 
@@ -2209,9 +2410,16 @@
 
             if (effectiveTool === 'eraser') {
                 erasing = true;
-                eraseAt(canvas, pageNum, pt.x, pt.y);
+                eraserSnapTaken = false;
+                eraseAt(canvas, pageNum, pt.x, pt.y, () => {
+                    if (!eraserSnapTaken) {
+                        eraserSnapTaken = true;
+                        pushUndoSnapshot(pageNum);
+                    }
+                });
                 return;
             }
+            pushUndoSnapshot(pageNum);
             currentStroke = {
                 tool: effectiveTool,
                 color: state.color,
@@ -2220,7 +2428,6 @@
             };
             const strokes = getPageStrokes(pageNum);
             strokes.push(currentStroke);
-            state.redoByPage.set(pageNum, []);
             redrawInkCanvas(canvas, pageNum);
         });
 
@@ -2229,7 +2436,12 @@
             e.preventDefault();
             const pt = getNormPoint(e);
             if (erasing) {
-                eraseAt(canvas, pageNum, pt.x, pt.y);
+                eraseAt(canvas, pageNum, pt.x, pt.y, () => {
+                    if (!eraserSnapTaken) {
+                        eraserSnapTaken = true;
+                        pushUndoSnapshot(pageNum);
+                    }
+                });
                 return;
             }
             if (!currentStroke) return;
@@ -2258,34 +2470,65 @@
             }
             currentStroke = null;
             erasing = false;
+            eraserSnapTaken = false;
         };
         canvas.addEventListener('pointerup', finishPointer);
         canvas.addEventListener('pointercancel', finishPointer);
     }
 
-    function eraseAt(canvas, pageNum, nx, ny) {
+    function pushUndoSnapshot(pageNum) {
+        const current = getPageStrokes(pageNum).slice();
+        const stack = state.undoStackByPage.get(pageNum) || [];
+        stack.push(current);
+        if (stack.length > HISTORY_LIMIT) stack.shift();
+        state.undoStackByPage.set(pageNum, stack);
+        state.redoStackByPage.set(pageNum, []);
+        syncHistoryButtons();
+    }
+
+    function syncHistoryButtons() {
+        const pages = getVisiblePages();
+        const canUndo = pages.some(p => (state.undoStackByPage.get(p)?.length || 0) > 0);
+        const canRedo = pages.some(p => (state.redoStackByPage.get(p)?.length || 0) > 0);
+        ['ep-undo-btn', 'ep-imm-undo-btn'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = !canUndo;
+        });
+        ['ep-redo-btn', 'ep-imm-redo-btn'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = !canRedo;
+        });
+    }
+
+    function eraseAt(canvas, pageNum, nx, ny, onFirstChange = null) {
         const strokes = getPageStrokes(pageNum);
         const before = strokes.length;
         const remaining = strokes.filter(s => !hitTestStroke(s, nx, ny, 0.025));
         if (remaining.length !== before) {
+            if (typeof onFirstChange === 'function') onFirstChange();
             state.strokesByPage.set(pageNum, remaining);
             redrawInkCanvas(canvas, pageNum);
+            return true;
         }
+        return false;
     }
 
     function undoCurrentPage() {
         const pages = getVisiblePages();
         for (let i = pages.length - 1; i >= 0; i--) {
             const p = pages[i];
-            const strokes = getPageStrokes(p);
-            if (strokes.length) {
-                const popped = strokes.pop();
-                const redo = state.redoByPage.get(p) || [];
-                redo.push(popped);
-                state.redoByPage.set(p, redo);
+            const stack = state.undoStackByPage.get(p) || [];
+            if (stack.length) {
+                const prev = stack.pop();
+                const redo = state.redoStackByPage.get(p) || [];
+                redo.push(getPageStrokes(p).slice());
+                if (redo.length > HISTORY_LIMIT) redo.shift();
+                state.redoStackByPage.set(p, redo);
+                state.strokesByPage.set(p, prev);
                 const canvas = document.querySelector(`.ep-ink-canvas[data-page-num="${p}"]`);
                 if (canvas) redrawInkCanvas(canvas, p);
                 savePageStrokes(p);
+                syncHistoryButtons();
                 return;
             }
         }
@@ -2295,13 +2538,18 @@
         const pages = getVisiblePages();
         for (let i = pages.length - 1; i >= 0; i--) {
             const p = pages[i];
-            const redo = state.redoByPage.get(p) || [];
+            const redo = state.redoStackByPage.get(p) || [];
             if (redo.length) {
-                const restored = redo.pop();
-                getPageStrokes(p).push(restored);
+                const next = redo.pop();
+                const undo = state.undoStackByPage.get(p) || [];
+                undo.push(getPageStrokes(p).slice());
+                if (undo.length > HISTORY_LIMIT) undo.shift();
+                state.undoStackByPage.set(p, undo);
+                state.strokesByPage.set(p, next);
                 const canvas = document.querySelector(`.ep-ink-canvas[data-page-num="${p}"]`);
                 if (canvas) redrawInkCanvas(canvas, p);
                 savePageStrokes(p);
+                syncHistoryButtons();
                 return;
             }
         }
@@ -2310,15 +2558,18 @@
     function clearCurrentPageStrokes() {
         const pages = getVisiblePages();
         if (!pages.length) return;
+        const hasAny = pages.some(p => getPageStrokes(p).length > 0);
+        if (!hasAny) return;
         if (!confirm(`确定清空当前显示页面（第 ${pages.join('、')} 页）的所有笔迹吗？`)) return;
         pages.forEach(p => {
+            if (getPageStrokes(p).length) pushUndoSnapshot(p);
             state.strokesByPage.set(p, []);
-            state.redoByPage.set(p, []);
             const canvas = document.querySelector(`.ep-ink-canvas[data-page-num="${p}"]`);
             if (canvas) redrawInkCanvas(canvas, p);
             savePageStrokes(p);
         });
-        toast('已清空当前页笔迹');
+        syncHistoryButtons();
+        toast('已清空当前页笔迹（可撤销恢复）');
     }
 
     function exportCurrentSpreadPng() {
