@@ -10030,12 +10030,12 @@
                         <input id="ai-profile-key" type="password" class="ai-profile-input" autocomplete="off"
                             placeholder="sk-...（本地模型可留空）">
                     </label>
-                    <label>
-                        <span class="ai-profile-label">Flash 模型</span>
+                    <label id="ai-field-flash">
+                        <span id="ai-label-flash" class="ai-profile-label">Flash 模型</span>
                         <input id="ai-profile-model-flash" type="text" class="ai-profile-input"
                             placeholder="deepseek-chat">
                     </label>
-                    <label>
+                    <label id="ai-field-pro">
                         <span class="ai-profile-label">Pro 模型</span>
                         <input id="ai-profile-model-pro" type="text" class="ai-profile-input"
                             placeholder="deepseek-reasoner">
@@ -18511,29 +18511,53 @@
             const buddy = ensureAiBuddyState();
             const conns = ensureAiConnectionProfiles(buddy);
             const activeMode = mode === 'local' ? 'local' : 'cloud';
+            const isLocal = activeMode === 'local';
             const slot = conns[activeMode];
-            document.getElementById('ai-conn-mode-cloud')?.classList.toggle('active', activeMode === 'cloud');
-            document.getElementById('ai-conn-mode-local')?.classList.toggle('active', activeMode === 'local');
+            document.getElementById('ai-conn-mode-cloud')?.classList.toggle('active', !isLocal);
+            document.getElementById('ai-conn-mode-local')?.classList.toggle('active', isLocal);
             const cloudRow = document.getElementById('ai-preset-row-cloud');
             const localRow = document.getElementById('ai-preset-row-local');
-            if (cloudRow) cloudRow.hidden = activeMode !== 'cloud';
-            if (localRow) localRow.hidden = activeMode !== 'local';
+            const modelSeg = document.getElementById('ai-model-segment');
+            const flashField = document.getElementById('ai-field-flash');
+            const flashLabel = document.getElementById('ai-label-flash');
+            const proField = document.getElementById('ai-field-pro');
+            if (cloudRow) cloudRow.hidden = isLocal;
+            if (localRow) localRow.hidden = !isLocal;
+            if (modelSeg) modelSeg.hidden = isLocal;
+            if (proField) proField.hidden = isLocal;
+            if (flashField) flashField.classList.toggle('ai-profile-field-wide', isLocal);
+            if (flashLabel) flashLabel.textContent = isLocal ? '模型名称' : 'Flash 模型';
             const apiEl = document.getElementById('ai-profile-api');
             const keyEl = document.getElementById('ai-profile-key');
             const flashEl = document.getElementById('ai-profile-model-flash');
             const proEl = document.getElementById('ai-profile-model-pro');
             if (apiEl) {
                 apiEl.value = slot.apiEndpoint || '';
-                apiEl.placeholder = activeMode === 'local' ? 'http://127.0.0.1:11434/v1' : 'https://api.deepseek.com';
+                apiEl.placeholder = isLocal ? 'http://127.0.0.1:11434/v1' : 'https://api.deepseek.com';
             }
             if (keyEl) {
                 keyEl.value = localStorage.getItem(getAiKeyStorageKey(activeMode)) || '';
-                keyEl.placeholder = activeMode === 'local' ? '本地模型可留空' : 'sk-...';
+                keyEl.placeholder = isLocal ? '本地模型可留空' : 'sk-...';
             }
-            if (flashEl) flashEl.value = slot.flash || '';
+            if (flashEl) {
+                flashEl.value = slot.flash || '';
+                flashEl.placeholder = isLocal ? '例如 qwen2.5:7b' : 'deepseek-chat';
+            }
             if (proEl) proEl.value = slot.pro || '';
             const detectedEl = document.getElementById('ai-local-models-list');
             if (detectedEl) detectedEl.hidden = true;
+            // Highlight active preset chip by current endpoint
+            const ep = (slot.apiEndpoint || '').toLowerCase();
+            document.querySelectorAll('#ai-preset-row-local .ai-preset-chip').forEach(btn => {
+                const txt = btn.textContent || '';
+                const matched = (txt.includes('Ollama') && ep.includes(':11434'))
+                    || (txt.includes('LM Studio') && ep.includes(':1234'))
+                    || (txt.includes('vLLM') && ep.includes(':8000'));
+                btn.classList.toggle('active', matched);
+            });
+            document.querySelectorAll('#ai-preset-row-cloud .ai-preset-chip').forEach(btn => {
+                btn.classList.toggle('active', ep.includes('deepseek.com'));
+            });
         }
 
         function persistActiveConnectionFormToSlot(buddy, mode) {
@@ -18542,7 +18566,9 @@
             const apiVal = document.getElementById('ai-profile-api')?.value.trim() || '';
             const keyVal = document.getElementById('ai-profile-key')?.value.trim() || '';
             const flashVal = document.getElementById('ai-profile-model-flash')?.value.trim() || '';
-            const proVal = document.getElementById('ai-profile-model-pro')?.value.trim() || '';
+            const proVal = targetMode === 'local'
+                ? flashVal
+                : (document.getElementById('ai-profile-model-pro')?.value.trim() || '');
             conns[targetMode] = {
                 apiEndpoint: apiVal || conns[targetMode].apiEndpoint,
                 flash: flashVal || conns[targetMode].flash,
@@ -19658,6 +19684,9 @@ ${(ctx.relevantNotes || []).length
             if (apiInput) apiInput.value = p.api;
             if (flashInput) flashInput.value = p.flash;
             if (proInput) proInput.value = p.pro;
+            const buddy = ensureAiBuddyState();
+            persistActiveConnectionFormToSlot(buddy, p.local ? 'local' : 'cloud');
+            syncAiConnectionFormUI(p.local ? 'local' : 'cloud');
             showToast(p.local ? `已填入 ${preset.toUpperCase()} 地址，启动本地服务后可点「拉取模型」` : '已填入 DeepSeek 官方配置');
         };
 
@@ -20510,6 +20539,33 @@ ${(ctx.relevantNotes || []).length
         }
     </script>
     <style id="hero-ai-chat-polish">
+        /* Global scroll-lock & overscroll containment when any modal/drawer/panel is open */
+        html:has(.modal-overlay.open, #ai-buddy-panel.open, #ai-profile-drawer.open, #notes-sidebar.open, #exam-paper-modal.open),
+        body:has(.modal-overlay.open, #ai-buddy-panel.open, #ai-profile-drawer.open, #notes-sidebar.open, #exam-paper-modal.open) {
+            overflow: hidden !important;
+            overscroll-behavior: none !important;
+        }
+        .modal-overlay,
+        .modal-content,
+        .search-results,
+        #ai-buddy-messages,
+        #ai-profile-drawer,
+        #ai-profile-drawer .ai-modal-body,
+        #ai-profile-backdrop,
+        #ai-buddy-backdrop,
+        .notes-sidebar-list,
+        .notebook-editor-scroll,
+        .ep-stage,
+        .ep-library {
+            overscroll-behavior: contain !important;
+        }
+        #ai-profile-drawer [hidden] {
+            display: none !important;
+        }
+        #ai-profile-drawer .ai-preset-chip.active {
+            background: rgba(0, 111, 238, 0.12) !important;
+            color: #006fee !important;
+        }
         /* HeroUI polish for AI Learning Buddy chat panel & settings drawer */
         #ai-buddy-panel,
         .ai-buddy-panel {
