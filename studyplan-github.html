@@ -9921,23 +9921,34 @@
     <div id="ai-buddy-panel" class="ai-buddy-panel" onclick="handleAiPanelClick(event)">
         <div class="ai-buddy-header">
             <div class="ai-header-main">
-                <div class="ai-buddy-title"><i class="fas fa-robot text-blue-500"></i> AI 学习伙伴</div>
+                <div class="ai-buddy-title">
+                    <span class="ai-title-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+                    </span>
+                    <span>AI 学习伙伴</span>
+                </div>
                 <div id="ai-buddy-subtitle" class="ai-buddy-subtitle"></div>
                 <div class="ai-toolbar-row">
-                    <div id="ai-context-strip" class="ai-context-strip"></div>
+                    <div id="ai-context-strip" class="ai-context-strip" hidden></div>
                     <div class="ai-profile-actions">
-                        <button class="ai-mini-btn" onclick="toggleAiProfile(event)"><i
-                                class="fas fa-user-gear"></i> 资料</button>
-                        <button class="ai-mini-btn" onclick="aiQuickPrompt('帮我生成本周备考计划，并写入日历任务')"><i
-                                class="fas fa-calendar-plus"></i> 生成本周任务</button>
+                        <button class="ai-mini-btn" onclick="toggleAiProfile(event)">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                            <span>设置</span>
+                        </button>
+                        <button class="ai-mini-btn" onclick="aiQuickPrompt('帮我生成本周备考计划，并写入日历任务')">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="4"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
+                            <span>生成本周任务</span>
+                        </button>
                     </div>
                 </div>
             </div>
             <div class="ai-header-actions">
-                <button id="ai-expand-btn" class="ai-expand-btn" onclick="toggleAiPanelSize()" title="放大">
-                    <i class="fas fa-expand"></i>
+                <button id="ai-expand-btn" class="ai-expand-btn" onclick="toggleAiPanelSize()" title="切换大小" aria-label="切换大小">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
                 </button>
-                <button class="ai-close-btn" onclick="closeAiBuddy()" title="收起"><i class="fas fa-times"></i></button>
+                <button class="ai-close-btn" onclick="closeAiBuddy()" title="关闭" aria-label="关闭">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
             </div>
         </div>
         <div id="ai-profile-backdrop" class="ai-profile-backdrop" onclick="closeAiProfile()"></div>
@@ -10009,31 +10020,31 @@
                         <div class="ai-api-row">
                             <input id="ai-profile-api" type="url" class="ai-profile-input"
                                 placeholder="https://api.deepseek.com 或 http://127.0.0.1:11434/v1">
-                            <button type="button" id="ai-detect-models-btn" class="ai-detect-btn" onclick="fetchLocalAiModels()" title="自动拉取当前接口的可用模型列表">拉取模型</button>
+                            <button type="button" id="ai-detect-models-btn" class="ai-detect-btn" onclick="fetchLocalAiModels()" title="拉取可用模型">拉取模型</button>
                         </div>
                         <div id="ai-local-models-list" class="ai-local-models-row" hidden></div>
-                        <span class="ai-profile-hint">支持 DeepSeek、OpenAI 兼容接口及本地 Ollama / LM Studio / vLLM（本地需开启 CORS，如 Ollama 启动加 OLLAMA_ORIGINS="*"）。</span>
                     </label>
                     <label class="ai-profile-field-wide">
-                        <span class="ai-profile-label">AI API Key</span>
+                        <span class="ai-profile-label">API Key</span>
                         <input id="ai-profile-key" type="password" class="ai-profile-input" autocomplete="off"
-                            placeholder="云端 API Key（本地模型可留空）">
-                        <span class="ai-profile-hint">Key 仅保存在当前浏览器，并只发送到上方填写的接口地址；本地模型无需填写。</span>
+                            placeholder="sk-...（本地模型可留空）">
                     </label>
                     <label>
-                        <span class="ai-profile-label">Flash 模型 ID</span>
+                        <span class="ai-profile-label">Flash 模型</span>
                         <input id="ai-profile-model-flash" type="text" class="ai-profile-input"
                             placeholder="deepseek-chat">
                     </label>
                     <label>
-                        <span class="ai-profile-label">Pro 模型 ID</span>
+                        <span class="ai-profile-label">Pro 模型</span>
                         <input id="ai-profile-model-pro" type="text" class="ai-profile-input"
                             placeholder="deepseek-reasoner">
                     </label>
                 </div>
             </div>
-            <button class="ai-mini-btn ai-profile-save-btn mt-3 w-full justify-center" onclick="saveAiProfile()"><i
-                    class="fas fa-check"></i> 保存资料</button>
+            <button class="ai-profile-save-btn mt-4 w-full" onclick="saveAiProfile()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+                <span>保存</span>
+            </button>
         </div>
         <div id="ai-buddy-messages" class="ai-messages"></div>
         <div id="ai-quick-row" class="ai-quick-row">
@@ -10043,9 +10054,11 @@
             <button class="ai-quick-chip" onclick="aiQuickPrompt('这题不会')">这题不会</button>
         </div>
         <div class="ai-input-row">
-            <textarea id="ai-buddy-input" class="ai-input" rows="1" placeholder="随时聊… Ctrl+Enter 发送"
+            <textarea id="ai-buddy-input" class="ai-input" rows="1" placeholder="输入问题…"
                 oninput="autoResizeAiInput()" onkeydown="handleAiInputKey(event)"></textarea>
-            <button class="ai-send-btn" onclick="sendAiMessage()" title="发送"><i class="fas fa-paper-plane"></i></button>
+            <button class="ai-send-btn" onclick="sendAiMessage()" title="发送" aria-label="发送">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            </button>
         </div>
     </div>
 
@@ -13362,22 +13375,43 @@
             ['2025', '2026'].forEach(yr => {
                 const state = fullState[yr];
 
-                // 笔记
+                // 日历笔记
                 Object.keys(state.notes).forEach(k => {
-                    const raw = state.notes[k].replace(/<[^>]*>?/gm, '');
+                    const raw = textFromHtml(state.notes[k] || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
                     if (raw.toLowerCase().includes(lower)) {
                         const idx = raw.toLowerCase().indexOf(lower);
-                        const snippet = raw.substring(Math.max(0, idx - 20), idx + 60).trim();
+                        const snippet = raw.substring(Math.max(0, idx - 20), idx + 64).trim();
                         const tags = extractTagsFromHtml(state.notes[k]);
                         res.push({ k, yr, type: '笔记', text: snippet, tags });
                     }
                 });
 
+                // 多维笔记本（检索标题、Markdown 正文与纯文本，点击直达对应笔记）
+                const cats = getCategories();
                 Object.values(state.notebookEntries || {}).forEach(entry => {
-                    if (entry.content.toLowerCase().includes(lower)) {
-                        const idx = entry.content.toLowerCase().indexOf(lower);
-                        const snippet = entry.content.substring(Math.max(0, idx - 20), idx + 60).trim();
-                        res.push({ k: entry.dateKey, yr, type: '笔记', text: snippet, tags: extractTags(entry.content) });
+                    if (!entry) return;
+                    const title = getNotebookEntryTitle(entry);
+                    const body = String(entry.markdown || entry.content || textFromHtml(entry.html || '') || '')
+                        .replace(/[#*`>_~[\]()]/g, ' ')
+                        .replace(/\u00a0/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    const combined = `${title} ${body}`.trim();
+                    const lowerCombined = combined.toLowerCase();
+                    if (lowerCombined.includes(lower)) {
+                        const idx = lowerCombined.indexOf(lower);
+                        const snippet = combined.substring(Math.max(0, idx - 18), idx + 68).trim();
+                        const cat = cats.find(c => c.type === entry.subjectType);
+                        res.push({
+                            k: entry.dateKey || '',
+                            yr,
+                            type: '多维笔记',
+                            entryId: entry.id,
+                            title,
+                            subjectName: cat?.name || '',
+                            text: snippet,
+                            tags: extractTags(combined)
+                        });
                     }
                 });
 
@@ -13431,6 +13465,13 @@
                     if (r.type === '知识库') {
                         document.getElementById('search-modal').classList.remove('open');
                         window.StudyKnowledge?.open?.();
+                    } else if (r.type === '多维笔记' && r.entryId) {
+                        document.getElementById('search-modal').classList.remove('open');
+                        if (r.yr && Number(r.yr) !== CURRENT_YEAR) {
+                            window.switchYear(Number(r.yr));
+                        }
+                        window.openNotebookModal?.();
+                        setTimeout(() => window.selectNotebookEntry?.(r.entryId), 60);
                     } else {
                         window.jumpToResult(r.k, r.yr, r.type, idx);
                     }
@@ -13441,7 +13482,9 @@
 
                 const date = document.createElement('span');
                 date.className = 'font-bold text-slate-500';
-                date.textContent = r.k === 'kb' ? '知识库' : keyToLabel(r.k);
+                date.textContent = r.type === '多维笔记'
+                    ? (r.title || '未命名笔记')
+                    : (r.k === 'kb' ? '知识库' : keyToLabel(r.k));
 
                 const rightSide = document.createElement('span');
                 rightSide.className = 'flex items-center gap-1';
@@ -13461,7 +13504,10 @@
 
                 const badge = document.createElement('span');
                 badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold';
-                if (r.type === '笔记') {
+                if (r.type === '多维笔记') {
+                    badge.style.background = 'rgba(0, 111, 238, 0.10)';
+                    badge.style.color = '#006fee';
+                } else if (r.type === '笔记') {
                     badge.style.background = '#eff6ff';
                     badge.style.color = '#1d4ed8';
                 } else if (r.type === '内置任务') {
@@ -13474,7 +13520,7 @@
                     badge.style.background = '#faf5ff';
                     badge.style.color = '#7e22ce';
                 }
-                badge.textContent = r.type;
+                badge.textContent = r.type === '多维笔记' && r.subjectName ? `多维笔记 · ${r.subjectName}` : r.type;
                 rightSide.appendChild(badge);
 
                 row.appendChild(date);
@@ -20347,7 +20393,7 @@ ${(ctx.relevantNotes || []).length
         }
     </script>
     <style id="hero-ai-chat-polish">
-        /* HeroUI polish for AI Learning Buddy chat panel */
+        /* HeroUI polish for AI Learning Buddy chat panel & settings drawer */
         #ai-buddy-panel,
         .ai-buddy-panel {
             border-radius: 22px !important;
@@ -20356,29 +20402,59 @@ ${(ctx.relevantNotes || []).length
             overflow: hidden;
         }
         #ai-buddy-panel .ai-buddy-header {
-            padding: 14px 18px !important;
+            padding: 12px 16px !important;
             background: var(--surface, #ffffff) !important;
             border-bottom: 1px solid var(--border, #e4e4e7) !important;
+            align-items: center !important;
             gap: 10px !important;
         }
-        #ai-buddy-panel .ai-summary-pill {
-            height: 26px !important;
-            padding: 0 10px !important;
-            border-radius: 999px !important;
-            background: var(--surface-secondary, #f4f4f5) !important;
-            border: none !important;
-            color: var(--muted, #71717a) !important;
-            font-size: 11.5px !important;
-            font-weight: 600 !important;
+        #ai-buddy-panel .ai-header-main {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            flex-direction: row !important;
+            flex-wrap: wrap !important;
+            gap: 8px 12px !important;
+            flex: 1 !important;
+            min-width: 0 !important;
+        }
+        #ai-buddy-panel .ai-buddy-title {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            color: var(--foreground, #11181c) !important;
+        }
+        #ai-buddy-panel .ai-title-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 10px;
+            background: rgba(0, 111, 238, 0.10);
+            color: #006fee;
+            flex-shrink: 0;
+        }
+        #ai-buddy-panel .ai-buddy-subtitle {
+            display: none !important;
+        }
+        #ai-buddy-panel .ai-toolbar-row {
+            margin-top: 0 !important;
+            gap: 6px !important;
         }
         #ai-buddy-panel .ai-mini-btn {
-            height: 28px !important;
-            padding: 0 11px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 5px !important;
+            height: 32px !important;
+            padding: 0 12px !important;
             border-radius: 999px !important;
             background: var(--surface-secondary, #f4f4f5) !important;
             border: none !important;
             color: var(--foreground, #18181b) !important;
-            font-size: 12px !important;
+            font-size: 12.5px !important;
             font-weight: 600 !important;
         }
         #ai-buddy-panel .ai-mini-btn:hover {
@@ -20386,6 +20462,9 @@ ${(ctx.relevantNotes || []).length
         }
         #ai-buddy-panel .ai-expand-btn,
         #ai-buddy-panel .ai-close-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
             width: 32px !important;
             height: 32px !important;
             border-radius: 999px !important;
@@ -20397,6 +20476,110 @@ ${(ctx.relevantNotes || []).length
         #ai-buddy-panel .ai-close-btn:hover {
             background: var(--field-hover, #e4e4e7) !important;
             color: var(--foreground, #18181b) !important;
+        }
+        #ai-profile-drawer {
+            padding: 18px 20px !important;
+            background: var(--surface, #ffffff) !important;
+            border-radius: 0 0 20px 20px !important;
+            border-bottom: 1px solid var(--border, #e4e4e7) !important;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12) !important;
+        }
+        #ai-profile-drawer .ai-profile-section {
+            background: transparent !important;
+            border: none !important;
+            border-top: 1px solid var(--border, #f4f4f5) !important;
+            border-radius: 0 !important;
+            padding: 14px 0 2px !important;
+            box-shadow: none !important;
+        }
+        #ai-profile-drawer .ai-profile-section:first-of-type {
+            border-top: none !important;
+            padding-top: 4px !important;
+        }
+        #ai-profile-drawer .ai-profile-section-title {
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            color: var(--foreground, #11181c) !important;
+            margin-bottom: 10px !important;
+        }
+        #ai-profile-drawer .ai-profile-label {
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            color: var(--muted, #71717a) !important;
+            margin-bottom: 5px !important;
+        }
+        #ai-profile-drawer .ai-profile-input {
+            height: 40px !important;
+            padding: 0 12px !important;
+            border-radius: 12px !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            border: 1.5px solid transparent !important;
+            font-size: 13.5px !important;
+            color: var(--foreground, #11181c) !important;
+            box-shadow: none !important;
+            transition: border-color 0.15s ease, background 0.15s ease !important;
+        }
+        #ai-profile-drawer .ai-profile-input:focus {
+            background: var(--surface, #ffffff) !important;
+            border-color: var(--accent, #006fee) !important;
+            outline: none !important;
+        }
+        #ai-profile-drawer .ai-preset-row {
+            gap: 6px !important;
+            margin-bottom: 12px !important;
+        }
+        #ai-profile-drawer .ai-preset-chip,
+        #ai-profile-drawer .ai-detect-btn {
+            height: 32px !important;
+            padding: 0 12px !important;
+            border-radius: 999px !important;
+            border: none !important;
+            background: var(--surface-secondary, #f4f4f5) !important;
+            color: var(--foreground, #18181b) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+        }
+        #ai-profile-drawer .ai-detect-btn {
+            height: 40px !important;
+            border-radius: 12px !important;
+            padding: 0 14px !important;
+        }
+        #ai-profile-drawer .ai-preset-chip:hover,
+        #ai-profile-drawer .ai-detect-btn:hover {
+            background: rgba(0, 111, 238, 0.10) !important;
+            color: #006fee !important;
+        }
+        #ai-profile-drawer .ai-profile-save-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 6px !important;
+            height: 40px !important;
+            border-radius: 12px !important;
+            border: none !important;
+            background: var(--accent, #006fee) !important;
+            color: #ffffff !important;
+            font-size: 14px !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+            cursor: pointer !important;
+            transition: opacity 0.15s ease !important;
+        }
+        #ai-profile-drawer .ai-profile-save-btn:hover {
+            opacity: 0.92 !important;
+        }
+        body.dark-mode #ai-profile-drawer {
+            background: #18181b !important;
+            border-color: #27272a !important;
+        }
+        body.dark-mode #ai-profile-drawer .ai-profile-section {
+            border-top-color: #27272a !important;
+        }
+        body.dark-mode #ai-profile-drawer .ai-profile-input,
+        body.dark-mode #ai-profile-drawer .ai-preset-chip,
+        body.dark-mode #ai-profile-drawer .ai-detect-btn {
+            background: #27272a !important;
+            color: #f4f4f5 !important;
         }
         #ai-buddy-messages {
             padding: 18px 20px !important;
