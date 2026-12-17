@@ -16918,12 +16918,26 @@
             const folders = (typeof getNotebookFoldersBySubject === 'function' ? getNotebookFoldersBySubject(entry.subjectType || notebookComposeSubject) : []) || [];
             const folderName = folders.find(f => f.id === entry.folderId)?.name || '';
             const nowIso = new Date().toISOString();
+            const isMarkdown = entry.format === 'markdown' && typeof entry.markdown === 'string' && entry.markdown.trim().length > 0;
+            let renderedHtml = '';
+            if (notebookEditor && notebookEditor.innerHTML && !notebookEditMode) {
+                const clone = notebookEditor.cloneNode(true);
+                clone.querySelectorAll('.nb-find-hit, .nb-tts-word, .nb-tts-active-seg').forEach(el => {
+                    el.replaceWith(...el.childNodes);
+                });
+                renderedHtml = clone.innerHTML;
+            } else if (isMarkdown && window.StudyMarkdown?.render) {
+                renderedHtml = window.StudyMarkdown.render(entry.markdown);
+            } else {
+                renderedHtml = entry.content || '';
+            }
             const payload = {
                 type: 'shared_note',
                 revoked: false,
                 title: (entry.title || '无标题笔记').trim(),
-                content: entry.content || '',
-                contentFormat: entry.contentFormat === 'markdown' ? 'markdown' : 'html',
+                content: isMarkdown ? entry.markdown : (entry.content || ''),
+                renderedHtml,
+                contentFormat: isMarkdown ? 'markdown' : 'html',
                 subjectName,
                 folderName,
                 updatedAt: nowIso
@@ -22123,7 +22137,7 @@ ${(ctx.relevantNotes || []).length
     </style>
     <script src="./study-knowledge.js?v=20261213a"></script>
     <script src="./study-dict.js?v=20261213b"></script>
-    <script src="./study-exam-papers.js?v=20261217a"></script>
+    <script src="./study-exam-papers.js?v=20261217b"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {

@@ -175,33 +175,42 @@
         }
         .doc-body {
             font-size: var(--font-size);
-            line-height: 1.82;
+            line-height: 1.75;
+            color: var(--text);
+            overflow-wrap: anywhere;
             word-break: break-word;
         }
+        .doc-body.format-html {
+            white-space: pre-wrap;
+        }
+        .doc-body.format-markdown {
+            white-space: normal;
+        }
+        .doc-body > * { margin: 0 0 10px; }
         .doc-body > :first-child { margin-top: 0; }
         .doc-body > :last-child { margin-bottom: 0; }
         .doc-body h1, .doc-body h2, .doc-body h3, .doc-body h4 {
-            margin: 1.45em 0 0.6em;
+            margin: 1.35em 0 0.55em;
             line-height: 1.38;
             font-weight: 700;
             scroll-margin-top: 72px;
         }
-        .doc-body h1 { font-size: 1.45em; }
-        .doc-body h2 { font-size: 1.28em; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+        .doc-body h1 { font-size: 1.42em; }
+        .doc-body h2 { font-size: 1.25em; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
         .doc-body h3 { font-size: 1.12em; }
         .doc-body h4 { font-size: 1.02em; }
-        .doc-body p { margin: 0.75em 0; }
-        .doc-body ul, .doc-body ol { margin: 0.75em 0; padding-left: 1.55em; }
-        .doc-body li { margin: 0.32em 0; }
+        .doc-body p { margin: 0 0 8px; }
+        .doc-body ul, .doc-body ol { margin: 0 0 10px; padding-left: 22px; }
+        .doc-body li { margin: 0.25em 0; }
         .doc-body blockquote {
-            margin: 1em 0;
-            padding: 10px 14px;
-            border-left: 3px solid var(--accent);
+            margin: 10px 0;
+            padding: 6px 12px;
+            border-left: 4px solid #3b82f6;
             background: var(--quote-bg);
             border-radius: 0 12px 12px 0;
             color: var(--muted);
         }
-        .doc-body blockquote p { margin: 0.35em 0; }
+        .doc-body blockquote p { margin: 0.3em 0; }
         .doc-body code {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-size: 0.88em;
@@ -210,12 +219,13 @@
             background: var(--code-bg);
         }
         .doc-body pre {
-            margin: 1em 0;
+            margin: 12px 0;
             padding: 14px 16px;
             border-radius: 14px;
             background: var(--code-bg);
             overflow-x: auto;
             line-height: 1.55;
+            white-space: pre;
         }
         .doc-body pre code {
             padding: 0;
@@ -225,40 +235,55 @@
         .doc-body table {
             width: 100%;
             border-collapse: collapse;
-            margin: 1em 0;
-            font-size: 0.92em;
-            display: block;
-            overflow-x: auto;
+            margin: 12px 0;
+            font-size: 13.5px;
+            line-height: 1.6;
+            white-space: normal;
+            display: table;
         }
         .doc-body th, .doc-body td {
-            border: 1px solid var(--border);
-            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            padding: 8px 10px;
             text-align: left;
+            vertical-align: top;
+            white-space: normal;
+            word-break: normal;
         }
-        .doc-body th { background: var(--surface-2); font-weight: 650; }
+        body.dark .doc-body th, body.dark .doc-body td { border-color: rgba(255, 255, 255, 0.14); }
+        .doc-body th { background: var(--surface-2); font-weight: 700; word-break: keep-all; }
         .doc-body img {
             max-width: 100%;
             height: auto;
             border-radius: 12px;
-            margin: 0.8em 0;
+            margin: 8px 0;
+            border: 1px solid var(--border);
             display: block;
+        }
+        .doc-body input[type="checkbox"] {
+            margin-right: 8px;
+            vertical-align: middle;
+            transform: scale(1.15);
+            accent-color: #3b82f6;
         }
         .doc-body hr {
             border: none;
             border-top: 1px solid var(--border);
-            margin: 1.5em 0;
+            margin: 1.4em 0;
         }
         .doc-body a {
             color: var(--accent);
-            text-decoration: none;
-            border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+            text-decoration: underline;
         }
         .doc-body mark {
-            background: rgba(250, 204, 21, 0.36);
+            background: rgba(253, 224, 71, 0.45);
             color: inherit;
             padding: 0 3px;
             border-radius: 4px;
         }
+        .doc-body mark.nb-hl[data-color="yellow"] { background: rgba(253, 224, 71, 0.48); }
+        .doc-body mark.nb-hl[data-color="green"] { background: rgba(134, 239, 172, 0.45); }
+        .doc-body mark.nb-hl[data-color="blue"] { background: rgba(147, 197, 253, 0.45); }
+        .doc-body mark.nb-hl[data-color="pink"] { background: rgba(249, 168, 212, 0.45); }
         .toc-drawer {
             position: fixed;
             top: calc(56px + env(safe-area-inset-top, 0px));
@@ -500,13 +525,19 @@
 
                     document.getElementById('share-title').textContent = title;
                     const bodyEl = document.getElementById('share-body');
-                    if (note.contentFormat === 'markdown' && window.StudyMarkdown?.render) {
+                    const isMarkdown = note.contentFormat === 'markdown';
+                    bodyEl.classList.toggle('format-markdown', isMarkdown);
+                    bodyEl.classList.toggle('format-html', !isMarkdown);
+                    const purifyOpts = {
+                        ALLOWED_TAGS: ['p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'a', 'img', 'input', 'sup', 'sub', 'mark', 'div', 'span', 'font'],
+                        ALLOWED_ATTR: ['href', 'title', 'src', 'alt', 'type', 'checked', 'disabled', 'start', 'align', 'class', 'style', 'color', 'data-color', 'data-ann-id']
+                    };
+                    if (note.renderedHtml && window.DOMPurify?.sanitize) {
+                        bodyEl.innerHTML = window.DOMPurify.sanitize(note.renderedHtml, purifyOpts);
+                    } else if (isMarkdown && window.StudyMarkdown?.render) {
                         bodyEl.innerHTML = window.StudyMarkdown.render(note.content || '');
                     } else if (window.DOMPurify?.sanitize) {
-                        bodyEl.innerHTML = window.DOMPurify.sanitize(note.content || '', {
-                            ALLOWED_TAGS: ['p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'a', 'img', 'input', 'sup', 'sub', 'mark', 'div', 'span'],
-                            ALLOWED_ATTR: ['href', 'title', 'src', 'alt', 'type', 'checked', 'disabled', 'start', 'align', 'class']
-                        });
+                        bodyEl.innerHTML = window.DOMPurify.sanitize(note.content || '', purifyOpts);
                     } else {
                         bodyEl.textContent = String(note.content || '');
                     }

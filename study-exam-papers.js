@@ -1278,8 +1278,8 @@
         let multiTapBlocked = false; // blocked if stylus/palm/4+ fingers appear in this touch sequence
         let swipeState = null;    // horizontal swipe to turn page
         let twoFingerSwipe = null; // 2-finger horizontal swipe to turn page (works even in drawing mode!)
-        const isPalmTouch = (t) => (t?.radiusX || 0) > 18 || (t?.radiusY || 0) > 18;
-        const isPenBusy = () => state.activePenCount > 0 || (Date.now() - state.lastPenUpAt) < 1200;
+        const isPalmTouch = (t) => (t?.radiusX || 0) > 38 || (t?.radiusY || 0) > 38;
+        const isPenBusy = () => state.activePenCount > 0 || (Date.now() - state.lastPenUpAt) < 500;
         const isTouchCapable = () => ('ontouchstart' in window) && (navigator.maxTouchPoints || 0) > 0;
 
         stageEl.addEventListener('touchstart', (e) => {
@@ -1344,8 +1344,8 @@
                     maxDistDelta: 0,
                     time: Date.now()
                 };
-                // Only allow pinch-zoom in browse or Pencil-only mode with two clean fingertips
-                if ((state.tool === 'browse' || state.pencilOnly) && dist > 28) {
+                // Allow 2-finger pinch-zoom in all tools with two clean fingertips
+                if (dist > 20) {
                     const spacer = document.getElementById('ep-zoom-spacer');
                     const spacerRect = spacer ? spacer.getBoundingClientRect() : stageEl.getBoundingClientRect();
                     const startZoom = state.zoom || 1;
@@ -1394,8 +1394,8 @@
             if (!pinchState) return;
             e.preventDefault();
             if (!pinchState.engaged) {
-                // Deadzone: require clear pinch intent (>18px) so resting palm micro-shifts or 2-finger swipes never jitter zoom
-                if (Math.abs(dist - pinchState.startDist) < 18) return;
+                // Small deadzone (>8px) so 2-finger tap doesn't jitter zoom, while pinch responds immediately
+                if (Math.abs(dist - pinchState.startDist) < 8) return;
                 pinchState.engaged = true;
                 twoFingerSwipe = null;
             }
