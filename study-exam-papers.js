@@ -50,7 +50,7 @@
         widthFactor: 0.0045,
         pencilOnly: false,
         userDisabledPencilOnly: false,
-        activePenCount: 0,
+        activePenIds: new Set(),
         lastPenUpAt: 0,
         baseSpreadW: 0,
         baseSpreadH: 0,
@@ -1154,8 +1154,24 @@
                 stageEl.classList.remove('ep-dragging');
             }
         };
-        window.addEventListener('pointerup', endMouseDrag);
-        window.addEventListener('blur', () => endMouseDrag());
+        window.addEventListener('pointerup', (e) => {
+            if (e.pointerType === 'pen') {
+                state.activePenIds.delete(e.pointerId);
+                state.lastPenUpAt = Date.now();
+            }
+            endMouseDrag(e);
+        });
+        window.addEventListener('pointercancel', (e) => {
+            if (e.pointerType === 'pen') {
+                state.activePenIds.delete(e.pointerId);
+                state.lastPenUpAt = Date.now();
+            }
+            endMouseDrag(e);
+        });
+        window.addEventListener('blur', () => {
+            state.activePenIds.clear();
+            endMouseDrag();
+        });
 
         stageEl.addEventListener('pointerup', (e) => {
             endMouseDrag(e);
@@ -1170,7 +1186,7 @@
             const canTapToggle = state.tool === 'browse' || state.pencilOnly || !start.onCanvas;
             if (!canTapToggle) return;
             if (e.pointerType === 'touch' && ((e.width || 0) > 36 || (e.height || 0) > 36)) return;
-            if (state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 500) return;
+            if (state.activePenIds.size > 0 || Date.now() - state.lastPenUpAt < 350) return;
             if (Date.now() - start.time > 360) return;
             if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
             if (Math.abs(stageEl.scrollLeft - start.scrollLeft) > 6 || Math.abs(stageEl.scrollTop - start.scrollTop) > 6) return;
@@ -1208,13 +1224,17 @@
         let swipeState = null;    // horizontal swipe to turn page
         let twoFingerSwipe = null; // 2-finger horizontal swipe to turn page (works even in drawing mode!)
         const isPalmTouch = (t) => (t?.radiusX || 0) > 38 || (t?.radiusY || 0) > 38;
-        const isPenBusy = () => state.activePenCount > 0 || (Date.now() - state.lastPenUpAt) < 500;
+        const isPenBusy = () => state.activePenIds.size > 0 || (Date.now() - state.lastPenUpAt) < 350;
         const isTouchCapable = () => ('ontouchstart' in window) && (navigator.maxTouchPoints || 0) > 0;
 
         stageEl.addEventListener('touchstart', (e) => {
             if (!state.open || state.step !== 'viewer') return;
             const touchesArr = Array.from(e.touches);
             const hasStylus = touchesArr.some(t => t?.touchType === 'stylus');
+            // Self-heal any leaked pen pointerId: if Safari reports touches with no stylus, no pen is currently down
+            if (!hasStylus && state.activePenIds.size > 0) {
+                state.activePenIds.clear();
+            }
             const hasPalm = touchesArr.some(isPalmTouch);
             const penBusy = isPenBusy();
             if (hasStylus || hasPalm || penBusy || e.touches.length > 3) {
@@ -1256,8 +1276,8 @@
                 tapStart = null;
                 lastTap = null;
                 endMouseDrag();
-                // Strictly block palm / Apple Pencil touches from triggering zoom or 2-finger swipe
-                if (hasStylus || hasPalm || penBusy) {
+                // Block only stylus or palm touches from triggering zoom or 2-finger swipe
+                if (hasStylus || hasPalm) {
                     pinchState = null;
                     twoFingerSwipe = null;
                     return;
@@ -1308,7 +1328,7 @@
             }
             if (e.touches.length !== 2) return;
             const touchesArr = Array.from(e.touches);
-            if (touchesArr.some(t => t?.touchType === 'stylus') || touchesArr.some(isPalmTouch) || isPenBusy()) {
+            if (touchesArr.some(t => t?.touchType === 'stylus') || touchesArr.some(isPalmTouch)) {
                 pinchState = null;
                 twoFingerSwipe = null;
                 return;
@@ -2409,7 +2429,7 @@
             // In browse mode, still allow direct Apple Pencil writing!
             const isPen = e.pointerType === 'pen';
             if (isPen) {
-                state.activePenCount++;
+                state.activePenIds.add(e.pointerId);
                 // Auto-enable Pencil-only palm rejection on first Apple Pencil contact unless user explicitly turned it off
                 if (!state.pencilOnly && !state.userDisabledPencilOnly) {
                     state.pencilOnly = true;
@@ -2421,7 +2441,7 @@
                 // Palm rejection: ignore finger/palm touches while Pencil is active, right after Pencil lift,
                 // or when contact patch is palm-sized (>36px)
                 if (state.pencilOnly) return;
-                if (state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 350) return;
+                if (state.activePenIds.size > 0 || Date.now() - state.lastPenUpAt < 350) return;
                 if ((e.width || 0) > 36 || (e.height || 0) > 36) return;
             } else if (state.pencilOnly) {
                 return;
@@ -2481,7 +2501,7 @@
 
         const finishPointer = (e) => {
             if (e.pointerType === 'pen') {
-                state.activePenCount = Math.max(0, state.activePenCount - 1);
+                state.activePenIds.delete(e.pointerId);
                 state.lastPenUpAt = Date.now();
             }
             if (e.pointerId !== activePointerId) return;
@@ -2501,6 +2521,7 @@
         };
         canvas.addEventListener('pointerup', finishPointer);
         canvas.addEventListener('pointercancel', finishPointer);
+        canvas.addEventListener('lostpointercapture', finishPointer);
     }
 
     function pushUndoSnapshot(pageNum) {
