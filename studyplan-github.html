@@ -12261,16 +12261,23 @@
         }
 
         async function readCloudSection(recordId, section, offset = 0) {
-            const { data, error } = await supabaseClient.rpc('study_cloud_read', {
-                p_id: recordId, p_section: section, p_offset: offset, p_limit: 20
-            });
-            if (error) {
+            let lastErr = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const { data, error } = await supabaseClient.rpc('study_cloud_read', {
+                    p_id: recordId, p_section: section, p_offset: offset, p_limit: 20
+                });
+                if (!error) return data;
                 if (error.code === 'PGRST202' || error.code === '42883') {
                     throw new Error('云端同步接口尚未安装，请先执行 20261009000000_study_cloud_patch.sql');
                 }
+                lastErr = error;
+                if (error.code === '57014' && attempt === 0) {
+                    await new Promise(r => setTimeout(r, 700));
+                    continue;
+                }
                 throw error;
             }
-            return data;
+            throw lastErr;
         }
 
         async function readCloudRecord(recordId) {
@@ -12448,11 +12455,19 @@
                 }
             });
             // 发送之前持久化，关闭页面、断网、休眠也能恢复。
-            try {
-                localStorage.setItem(PENDING_CLOUD_PAYLOAD_KEY, queuedCloudJson);
-                localStorage.setItem(PENDING_CLOUD_ID_KEY, recordId);
-            } catch (e) {
-                console.warn('待同步数据缓存失败:', e);
+            // 超过 2MB 时由 IndexedDB syncCache 持久化，避免反复触发 localStorage QuotaExceededError。
+            if (queuedCloudJson.length <= 2 * 1024 * 1024) {
+                try {
+                    localStorage.setItem(PENDING_CLOUD_PAYLOAD_KEY, queuedCloudJson);
+                    localStorage.setItem(PENDING_CLOUD_ID_KEY, recordId);
+                } catch (e) {
+                    console.warn('待同步数据缓存失败:', e);
+                }
+            } else {
+                try {
+                    localStorage.removeItem(PENDING_CLOUD_PAYLOAD_KEY);
+                    localStorage.removeItem(PENDING_CLOUD_ID_KEY);
+                } catch (_) {}
             }
             return flushCloudQueue();
         }
@@ -16919,7 +16934,6 @@
                 entry.sharedAt = nowIso;
                 shareMap[entry.id] = { token, sharedAt: nowIso };
                 writeNotebookShareMap(shareMap);
-                save();
                 const url = buildNotebookShareUrl(token);
                 setNotebookShareUiState('ready', url);
                 if (isManualSync) showToast('已同步最新笔记内容到分享链接');
@@ -16978,7 +16992,6 @@
                 delete entry.sharedAt;
                 delete shareMap[entry.id];
                 writeNotebookShareMap(shareMap);
-                save();
                 window.closeNotebookShareModal();
                 showToast('已取消分享，链接已失效');
             } catch (err) {
