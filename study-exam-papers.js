@@ -1185,11 +1185,11 @@
             if (start.pointerType === 'pen') return;
             const canTapToggle = state.tool === 'browse' || state.pencilOnly || !start.onCanvas;
             if (!canTapToggle) return;
-            if (e.pointerType === 'touch' && ((e.width || 0) > 36 || (e.height || 0) > 36)) return;
-            if (state.activePenIds.size > 0 || Date.now() - state.lastPenUpAt < 350) return;
-            if (Date.now() - start.time > 360) return;
-            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
-            if (Math.abs(stageEl.scrollLeft - start.scrollLeft) > 6 || Math.abs(stageEl.scrollTop - start.scrollTop) > 6) return;
+            if (e.pointerType === 'touch' && ((e.width || 0) > 72 || (e.height || 0) > 72)) return;
+            if (state.activePenIds.size > 0 || Date.now() - state.lastPenUpAt < 300) return;
+            if (Date.now() - start.time > 380) return;
+            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 14) return;
+            if (Math.abs(stageEl.scrollLeft - start.scrollLeft) > 8 || Math.abs(stageEl.scrollTop - start.scrollTop) > 8) return;
 
             const now = Date.now();
             if (lastTap && (now - lastTap.time) < 260 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 28) {
@@ -1294,8 +1294,8 @@
                     maxDistDelta: 0,
                     time: Date.now()
                 };
-                // Allow 2-finger pinch-zoom in all tools with two clean fingertips
-                if (dist > 20) {
+                // Allow 2-finger pan + pinch-zoom in all tools with two clean fingertips
+                if (dist > 16) {
                     const spacer = document.getElementById('ep-zoom-spacer');
                     const spacerRect = spacer ? spacer.getBoundingClientRect() : stageEl.getBoundingClientRect();
                     const startZoom = state.zoom || 1;
@@ -1303,7 +1303,13 @@
                         startDist: dist,
                         startZoom,
                         currentZoom: startZoom,
+                        lastMidX: mid.x,
+                        lastMidY: mid.y,
                         engaged: false,
+                        panned: false,
+                        raf: 0,
+                        pendingDist: dist,
+                        pendingMid: mid,
                         // Logical 1.0x content point pinned under the two-finger midpoint
                         contentX: (mid.x - spacerRect.left) / startZoom,
                         contentY: (mid.y - spacerRect.top) / startZoom,
@@ -1343,25 +1349,45 @@
             }
             if (!pinchState) return;
             e.preventDefault();
-            if (!pinchState.engaged) {
-                // Tiny deadzone (>4px) so 2-finger tap doesn't jitter zoom, while pinch responds immediately
-                if (Math.abs(dist - pinchState.startDist) < 4) return;
-                pinchState.engaged = true;
-                twoFingerSwipe = null;
-            }
-            const nextZoom = clampZoom(pinchState.startZoom * (dist / pinchState.startDist));
-            pinchState.currentZoom = nextZoom;
-            state.zoom = nextZoom;
-            applyZoomTransform(nextZoom);
-            const spacer = document.getElementById('ep-zoom-spacer');
-            const offsetLeft = spacer ? spacer.offsetLeft : pinchState.spacerOffsetLeft;
-            const offsetTop = spacer ? spacer.offsetTop : pinchState.spacerOffsetTop;
-            const stageRect = pinchState.stageRect;
-            stageEl.scrollLeft = Math.max(0, Math.round(offsetLeft + pinchState.contentX * nextZoom - (mid.x - stageRect.left)));
-            stageEl.scrollTop = Math.max(0, Math.round(offsetTop + pinchState.contentY * nextZoom - (mid.y - stageRect.top)));
-            const zoomLabel = document.getElementById('ep-zoom-label');
-            if (zoomLabel) zoomLabel.textContent = `${Math.round(nextZoom * 100)}%`;
-            showZoomHud(nextZoom);
+            pinchState.pendingDist = dist;
+            pinchState.pendingMid = mid;
+            if (pinchState.raf) return;
+            pinchState.raf = requestAnimationFrame(() => {
+                if (!pinchState) return;
+                pinchState.raf = 0;
+                const curDist = pinchState.pendingDist;
+                const curMid = pinchState.pendingMid;
+                const dxMid = curMid.x - pinchState.lastMidX;
+                const dyMid = curMid.y - pinchState.lastMidY;
+                pinchState.lastMidX = curMid.x;
+                pinchState.lastMidY = curMid.y;
+
+                if (!pinchState.engaged && Math.abs(curDist - pinchState.startDist) >= 6) {
+                    pinchState.engaged = true;
+                    twoFingerSwipe = null;
+                }
+
+                if (pinchState.engaged) {
+                    const nextZoom = clampZoom(pinchState.startZoom * (curDist / pinchState.startDist));
+                    pinchState.currentZoom = nextZoom;
+                    state.zoom = nextZoom;
+                    applyZoomTransform(nextZoom);
+                    const spacer = document.getElementById('ep-zoom-spacer');
+                    const offsetLeft = spacer ? spacer.offsetLeft : pinchState.spacerOffsetLeft;
+                    const offsetTop = spacer ? spacer.offsetTop : pinchState.spacerOffsetTop;
+                    const stageRect = pinchState.stageRect;
+                    stageEl.scrollLeft = Math.max(0, Math.round(offsetLeft + pinchState.contentX * nextZoom - (curMid.x - stageRect.left)));
+                    stageEl.scrollTop = Math.max(0, Math.round(offsetTop + pinchState.contentY * nextZoom - (curMid.y - stageRect.top)));
+                    const zoomLabel = document.getElementById('ep-zoom-label');
+                    if (zoomLabel) zoomLabel.textContent = `${Math.round(nextZoom * 100)}%`;
+                    showZoomHud(nextZoom);
+                } else if (Math.abs(dxMid) > 0.5 || Math.abs(dyMid) > 0.5) {
+                    // Smooth 2-finger pan even when zoom is unchanged (works in pen/highlighter/eraser!)
+                    stageEl.scrollLeft = Math.max(0, stageEl.scrollLeft - dxMid);
+                    stageEl.scrollTop = Math.max(0, stageEl.scrollTop - dyMid);
+                    pinchState.panned = true;
+                }
+            });
         }, { passive: false });
 
         const finishPinch = (e) => {
@@ -1431,6 +1457,7 @@
                 }
             }
             if (!pinchState || e.touches.length >= 2) return;
+            if (pinchState.raf) cancelAnimationFrame(pinchState.raf);
             const wasEngaged = pinchState.engaged;
             pinchState = null;
             if (wasEngaged) {
@@ -2039,10 +2066,10 @@
                 const cssH = Number(pdfCanvas.dataset.cssH || 0);
                 const renderedScale = Number(pdfCanvas.dataset.renderedScale || 0);
                 if (!pageNum || !baseScale || !cssW || !cssH) continue;
-                const safeEffDpr = getSafeCanvasDpr(cssW, cssH, Math.min(3.2, dpr * Math.max(1.25, targetZoom)));
+                const safeEffDpr = getSafeCanvasDpr(cssW, cssH, Math.min(2.4, dpr * Math.max(1.15, targetZoom)));
                 const desiredScale = baseScale * safeEffDpr;
-                // Only re-rasterize when sharpness gain is meaningful (>18%)
-                if (renderedScale > 0 && Math.abs(desiredScale - renderedScale) / renderedScale < 0.18) continue;
+                // Only re-rasterize when sharpness gain is meaningful (>28%) to avoid iPad GPU stalls
+                if (renderedScale > 0 && Math.abs(desiredScale - renderedScale) / renderedScale < 0.28) continue;
                 try {
                     const page = await state.pdfDoc.getPage(pageNum);
                     if (refreshToken !== state.crispRefreshToken || renderToken !== state.renderToken) return;
@@ -2061,7 +2088,7 @@
                     offscreen.height = 0;
                 } catch (_) {}
             }
-        }, 260);
+        }, 450);
     }
 
     function setZoom(targetZoom, options = {}) {
@@ -2502,11 +2529,39 @@
                 return;
             }
             if (!currentStroke) return;
-            const last = currentStroke.points[currentStroke.points.length - 1];
+            const pts = currentStroke.points;
+            const last = pts[pts.length - 1];
             const dist = Math.hypot(pt.x - last.x, pt.y - last.y);
             if (dist < 0.0018) return;
-            currentStroke.points.push(pt);
-            scheduleRedraw();
+            pts.push(pt);
+            if (currentStroke.tool === 'pen') {
+                // Fast incremental segment draw (O(1) per move) so iPad writing stays 60-120fps even with 100+ strokes!
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width;
+                const h = canvas.height;
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = currentStroke.color || '#ef4444';
+                ctx.lineWidth = Math.max(1.5, (currentStroke.widthFactor || 0.0045) * w);
+                ctx.beginPath();
+                if (pts.length >= 3) {
+                    const prev = pts[pts.length - 3];
+                    const mid1X = ((prev.x + last.x) / 2) * w;
+                    const mid1Y = ((prev.y + last.y) / 2) * h;
+                    const mid2X = ((last.x + pt.x) / 2) * w;
+                    const mid2Y = ((last.y + pt.y) / 2) * h;
+                    ctx.moveTo(mid1X, mid1Y);
+                    ctx.quadraticCurveTo(last.x * w, last.y * h, mid2X, mid2Y);
+                } else {
+                    ctx.moveTo(last.x * w, last.y * h);
+                    ctx.lineTo(pt.x * w, pt.y * h);
+                }
+                ctx.stroke();
+                ctx.restore();
+            } else {
+                scheduleRedraw();
+            }
         });
 
         const finishPointer = (e) => {
