@@ -763,60 +763,6 @@
                 padding-top: calc(14px + env(safe-area-inset-top, 0px));
                 padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
             }
-            .ep-immersive-nav {
-                position: absolute;
-                top: calc(10px + env(safe-area-inset-top, 0px));
-                left: 50%;
-                transform: translateX(-50%);
-                z-index: 26;
-                display: none;
-                align-items: center;
-                gap: 4px;
-                padding: 4px 8px;
-                border-radius: 999px;
-                background: color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
-                border: 1px solid var(--border, rgba(15, 23, 42, 0.1));
-                box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.18);
-                backdrop-filter: blur(12px);
-                -webkit-backdrop-filter: blur(12px);
-                user-select: none;
-                -webkit-user-select: none;
-                touch-action: manipulation;
-            }
-            #exam-paper-modal.ep-immersive .ep-immersive-nav {
-                display: inline-flex;
-            }
-            .ep-immersive-nav .ep-imm-btn {
-                width: 30px;
-                height: 30px;
-                min-width: 30px;
-                min-height: 30px;
-                border: 0;
-                border-radius: 999px;
-                background: transparent;
-                color: var(--foreground, #18181b);
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 12px;
-                cursor: pointer;
-            }
-            .ep-immersive-nav .ep-imm-btn:hover {
-                background: var(--surface-secondary, #f4f4f5);
-            }
-            .ep-immersive-nav .ep-imm-btn:disabled {
-                opacity: 0.35;
-                pointer-events: none;
-            }
-            .ep-immersive-nav .ep-imm-page {
-                font-size: 12px;
-                font-weight: 700;
-                color: var(--foreground, #18181b);
-                padding: 0 6px;
-                min-width: 44px;
-                text-align: center;
-                font-variant-numeric: tabular-nums;
-            }
             .ep-spread.ep-zooming {
                 transform-origin: center top;
                 will-change: transform;
@@ -981,12 +927,6 @@
                             <div id="ep-spread" class="ep-spread"></div>
                         </div>
                     </div>
-                    <div id="ep-immersive-nav" class="ep-immersive-nav" aria-label="沉浸模式翻页控制">
-                        <button type="button" id="ep-imm-prev-btn" class="ep-imm-btn" title="上一页" aria-label="上一页"><i class="fas fa-chevron-left"></i></button>
-                        <span id="ep-imm-page-indicator" class="ep-imm-page">1 / 1</span>
-                        <button type="button" id="ep-imm-next-btn" class="ep-imm-btn" title="下一页" aria-label="下一页"><i class="fas fa-chevron-right"></i></button>
-                        <button type="button" id="ep-imm-exit-btn" class="ep-imm-btn" title="显示工具栏" aria-label="显示工具栏"><i class="fas fa-sliders-h"></i></button>
-                    </div>
                     <div id="ep-zoom-hud" class="ep-zoom-hud" aria-live="polite">100%</div>
                     <div class="ep-footer">
                         <div class="ep-page-nav">
@@ -1142,17 +1082,6 @@
         // Navigation & zoom
         document.getElementById('ep-prev-btn').addEventListener('click', () => stepPage(-1));
         document.getElementById('ep-next-btn').addEventListener('click', () => stepPage(1));
-        document.getElementById('ep-imm-prev-btn').addEventListener('click', () => stepPage(-1));
-        document.getElementById('ep-imm-next-btn').addEventListener('click', () => {
-            const total = getTotalPages();
-            const visible = getVisiblePages();
-            if (visible.length && visible[visible.length - 1] >= total && state.activePaper?.fileKind === 'board') {
-                addWhiteboardPage();
-            } else {
-                stepPage(1);
-            }
-        });
-        document.getElementById('ep-imm-exit-btn').addEventListener('click', () => setImmersive(false));
         document.getElementById('ep-zoom-out-btn').addEventListener('click', () => adjustZoom(-0.15));
         document.getElementById('ep-zoom-in-btn').addEventListener('click', () => adjustZoom(0.15));
         document.getElementById('ep-zoom-label').addEventListener('click', () => setZoom(1.0));
@@ -2180,19 +2109,13 @@
         return Math.max(0.5, Math.min(preferredDpr, byPixels, bySide));
     }
 
-    function syncPageNavUI(label, prevDisabled, nextDisabled, immNextDisabled = nextDisabled) {
+    function syncPageNavUI(label, prevDisabled, nextDisabled) {
         const indicator = document.getElementById('ep-page-indicator');
         if (indicator) indicator.textContent = label;
         const prevBtn = document.getElementById('ep-prev-btn');
         const nextBtn = document.getElementById('ep-next-btn');
         if (prevBtn) prevBtn.disabled = prevDisabled;
         if (nextBtn) nextBtn.disabled = nextDisabled;
-        const immIndicator = document.getElementById('ep-imm-page-indicator');
-        if (immIndicator) immIndicator.textContent = label;
-        const immPrev = document.getElementById('ep-imm-prev-btn');
-        const immNext = document.getElementById('ep-imm-next-btn');
-        if (immPrev) immPrev.disabled = prevDisabled;
-        if (immNext) immNext.disabled = immNextDisabled;
     }
 
     async function renderCurrentSpread() {
