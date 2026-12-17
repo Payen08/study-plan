@@ -16896,12 +16896,12 @@
             const nameEl = document.getElementById('nb-share-note-name');
             if (nameEl) nameEl.textContent = title;
             const modal = document.getElementById('notebook-share-modal');
-            if (modal) modal.classList.add('active');
+            if (modal) modal.classList.add('open');
             await window.publishNotebookShare(false);
         };
 
         window.closeNotebookShareModal = () => {
-            document.getElementById('notebook-share-modal')?.classList.remove('active');
+            document.getElementById('notebook-share-modal')?.classList.remove('open');
         };
 
         window.publishNotebookShare = async (isManualSync = false) => {
