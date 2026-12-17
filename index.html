@@ -144,8 +144,15 @@
         }
 
         body > .max-w-8xl {
-            width: min(100%, 1600px);
+            width: 100%;
+            max-width: none;
             margin-inline: auto;
+        }
+        @media (min-width: 1200px) {
+            body > .max-w-8xl {
+                padding-left: clamp(20px, 2.2vw, 36px) !important;
+                padding-right: clamp(20px, 2.2vw, 36px) !important;
+            }
         }
 
         .hero-overview-card,
@@ -17754,6 +17761,11 @@
             const badge = document.getElementById('cloud-status-badge');
             if (!badge) return;
             if (s === 'online' || s === 'loaded') {
+                if (!authUser && getCloudRecordId() === DEFAULT_SYNC_ID) {
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 未登录 · 点击登录同步`;
+                    badge.title = '当前为未登录默认空间（PWA 与浏览器存储独立），点击登录你的账号同步数据';
+                    return;
+                }
                 const now = new Date();
                 const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.6)]"></span> ${timeStr} ${s === 'loaded' ? '云端已读取' : '已同步'}`;
@@ -17791,6 +17803,7 @@
 
             supabaseClient.auth.onAuthStateChange((_event, session) => {
                 const wasLoggedIn = !!authUser;
+                const prevRecordId = getCloudRecordId();
                 authSession = session;
                 authUser = session?.user || null;
                 MY_SYNC_ID = syncIdForUser(authUser);
@@ -17798,10 +17811,20 @@
                 updateSyncLabel();
                 if (!wasLoggedIn && authUser) {
                     const loginId = getCloudRecordId();
+                    const switchedRecord = prevRecordId !== loginId;
+                    if (switchedRecord) {
+                        cloudBaseState = null;
+                        cloudBaseRecordId = '';
+                        ensureCloudDebug().lastOkAt = null;
+                        updateStatus(isCloud ? 'syncing' : 'offline');
+                    }
                     // 回调立即返回；在认证锁释放后才访问 Supabase。
                     setTimeout(async () => {
                         if (getCloudRecordId() !== loginId) return;
                         try {
+                            if (switchedRecord && typeof restoreSyncCache === 'function') {
+                                await restoreSyncCache(loginId);
+                            }
                             await refreshCloudIfSafe(true);
                         } catch (e) {
                             ensureCloudDebug().lastErr = e?.message || String(e);
@@ -17935,6 +17958,10 @@
 
         // ================= 核心修改：ID 弹窗逻辑 =================
         window.handleCloudBadgeClick = () => {
+            if (!authUser && getCloudRecordId() === DEFAULT_SYNC_ID && !IS_FILE_ORIGIN) {
+                toggleAuthModal();
+                return;
+            }
             const err = ensureCloudDebug().lastErr;
             if (err && typeof showToast === 'function') {
                 showToast(`同步提示：${err}`);
