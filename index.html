@@ -13,8 +13,9 @@
     <meta name="apple-mobile-web-app-title" content="冲刺计划">
     <meta name="theme-color" content="#f4f4f5">
 
-    <link id="apple-icon" rel="apple-touch-icon">
-    <link id="manifest-link" rel="manifest">
+    <link rel="icon" type="image/png" href="./icon-512.png">
+    <link id="apple-icon" rel="apple-touch-icon" sizes="180x180" href="./icon-512.png">
+    <link id="manifest-link" rel="manifest" href="./manifest.json">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
@@ -6999,10 +7000,23 @@
         .nb-tts-meta {
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 8px;
             font-size: 11px;
             font-weight: 650;
             color: var(--muted, #64748b);
+            white-space: nowrap;
+        }
+
+        .nb-tts-meta > span:first-child {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .nb-tts-meta > span:last-child {
+            flex: 0 0 auto;
+            font-variant-numeric: tabular-nums;
         }
 
         .nb-tts-snippet {
@@ -7025,6 +7039,37 @@
             cursor: pointer;
             white-space: nowrap;
             flex: 0 0 auto;
+        }
+
+        @media (max-width: 640px) {
+            .nb-tts-bar {
+                flex-wrap: wrap;
+                gap: 8px 6px;
+                margin: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+                padding: 10px 12px;
+                border-radius: 18px;
+            }
+            .nb-tts-bar .nb-tts-info {
+                order: -1;
+                flex: 1 0 100%;
+                padding: 0 2px 4px;
+                border-bottom: 1px solid color-mix(in srgb, var(--border, #e4e4e7) 65%, transparent);
+                border-radius: 0;
+            }
+            .nb-tts-bar .nb-tts-ctrl {
+                width: 36px;
+                height: 36px;
+                border-radius: 11px;
+            }
+            .nb-tts-bar #nb-tts-play-btn {
+                width: 42px;
+                height: 36px;
+            }
+            .nb-tts-bar #nb-tts-rate-btn {
+                margin-left: auto;
+                height: 36px;
+                padding: 0 11px;
+            }
         }
 
         .nb-tts-settings {
@@ -10718,9 +10763,9 @@
             manifestLink?.removeAttribute('href');
             appleIcon?.removeAttribute('href');
         } else {
-            const iconBase = new URL('book.svg', window.location.href).href;
+            const iconBase = new URL('icon-512.png', window.location.href).href;
 
-            // 动态注入多尺寸 apple-touch-icon（iPad 要求明确 sizes）
+            // 动态注入多尺寸 apple-touch-icon（iOS / iPadOS 必须使用 PNG）
             [180, 152, 167].forEach(size => {
                 const link = document.createElement('link');
                 link.rel = 'apple-touch-icon';
@@ -10743,7 +10788,7 @@
                 display: "standalone",
                 background_color: "#f6f8fa",
                 theme_color: "#ffffff",
-                icons: [{ src: new URL('book.svg', manifestBaseUrl).href, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+                icons: [{ src: new URL('icon-512.png', manifestBaseUrl).href, sizes: "512x512", type: "image/png", purpose: "any maskable" }]
             };
             if (manifestLink) {
                 manifestLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
@@ -15343,6 +15388,49 @@
 
         const notebookTtsPrefetchCache = new Map();
         const notebookTtsResolvedKeys = new Set();
+        const notebookTtsResolvedPayloads = new Map();
+        let notebookTtsMediaSessionBound = false;
+
+        function updateNotebookTtsMediaSession(isPlaying) {
+            if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+            try {
+                const entry = getCurrentNotebookEntry();
+                const cfg = loadNotebookTtsConfig();
+                const activeVoice = getActiveNotebookTtsVoice(cfg);
+                const matched = NEURAL_TTS_VOICES.find(v => v.id === activeVoice);
+                const voiceName = matched ? matched.label.split(' · ')[0] : '微软神经网络';
+                const total = notebookTtsState.segments.length;
+                const cur = total ? Math.min(total, notebookTtsState.index + 1) : 0;
+                const iconUrl = new URL('./icon-512.png', window.location.href).href;
+                if (typeof MediaMetadata !== 'undefined') {
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: (entry?.title || '多维笔记朗读').trim(),
+                        artist: `${voiceName} · 冲刺计划`,
+                        album: total ? `第 ${cur} / ${total} 段` : '语音朗读',
+                        artwork: [
+                            { src: iconUrl, sizes: '512x512', type: 'image/png' },
+                            { src: iconUrl, sizes: '192x192', type: 'image/png' }
+                        ]
+                    });
+                }
+                navigator.mediaSession.playbackState = isPlaying ? 'playing' : (notebookTtsState.paused ? 'paused' : 'none');
+                if (!notebookTtsMediaSessionBound) {
+                    notebookTtsMediaSessionBound = true;
+                    const bind = (action, fn) => {
+                        try { navigator.mediaSession.setActionHandler(action, fn); } catch (_) {}
+                    };
+                    bind('play', () => {
+                        if (notebookTtsState.paused || !notebookTtsState.playing) window.toggleNotebookTtsPlayPause?.();
+                    });
+                    bind('pause', () => {
+                        if (notebookTtsState.playing && !notebookTtsState.paused) window.toggleNotebookTtsPlayPause?.();
+                    });
+                    bind('previoustrack', () => window.stepNotebookTts?.(-1));
+                    bind('nexttrack', () => window.stepNotebookTts?.(1));
+                    bind('stop', () => window.stopNotebookTts?.(true));
+                }
+            } catch (_) {}
+        }
 
         function getNotebookTtsCacheKey(text, cfg) {
             const voice = getActiveNotebookTtsVoice(cfg);
@@ -15386,6 +15474,7 @@
                         payload = { blob, url: URL.createObjectURL(blob), boundaries: [] };
                     }
                     notebookTtsResolvedKeys.add(key);
+                    notebookTtsResolvedPayloads.set(key, payload);
                     return payload;
                 } catch (err) {
                     if (attemptsLeft > 0) {
@@ -15394,17 +15483,19 @@
                     }
                     notebookTtsPrefetchCache.delete(key);
                     notebookTtsResolvedKeys.delete(key);
+                    notebookTtsResolvedPayloads.delete(key);
                     throw err;
                 }
             };
             const promise = doRequest(retries);
             notebookTtsPrefetchCache.set(key, promise);
-            if (notebookTtsPrefetchCache.size > 36) {
+            if (notebookTtsPrefetchCache.size > 48) {
                 const firstKey = notebookTtsPrefetchCache.keys().next().value;
                 if (firstKey) {
                     const evicted = notebookTtsPrefetchCache.get(firstKey);
                     notebookTtsPrefetchCache.delete(firstKey);
                     notebookTtsResolvedKeys.delete(firstKey);
+                    notebookTtsResolvedPayloads.delete(firstKey);
                     Promise.resolve(evicted).then(item => {
                         if (item?.url && item.url !== notebookTtsState.audioUrl) {
                             try { URL.revokeObjectURL(item.url); } catch (_) {}
@@ -15417,7 +15508,8 @@
 
         function prefetchUpcomingNotebookTts(cfg, token) {
             if (cfg.engine !== 'neural') return;
-            const lookahead = notebookTtsState.rate >= 1.5 ? 4 : 3;
+            // Pre-buffer up to 5 chunks (~2.5-3.5 minutes) so lock-screen background playback never runs dry
+            const lookahead = 5;
             const startIdx = notebookTtsState.index;
             // Fetch next 2 in parallel, then chain remaining to avoid bursting Bing/Supabase with 5 concurrent sockets
             const runOffset = (offset) => {
@@ -15434,32 +15526,35 @@
 
         async function speakSegmentWithEdgeNeural(text, cfg, token) {
             const curKey = getNotebookTtsCacheKey(text, cfg);
-            const alreadyCached = notebookTtsResolvedKeys.has(curKey);
-            let waitTimer = null;
-            if (!alreadyCached) {
-                waitTimer = setTimeout(() => {
+            // Synchronously grab resolved payload if already pre-buffered so iOS lock-screen onended chains seamlessly
+            let payload = notebookTtsResolvedPayloads.get(curKey) || null;
+            const alreadyCached = !!payload;
+            if (alreadyCached) {
+                prefetchUpcomingNotebookTts(cfg, token);
+            } else {
+                let waitTimer = setTimeout(() => {
                     if (token !== notebookTtsState.token) return;
                     const prog = document.getElementById('nb-tts-progress');
                     if (prog) prog.textContent = '缓冲中…';
                 }, 400);
-            } else {
-                prefetchUpcomingNotebookTts(cfg, token);
-            }
-            let payload;
-            try {
-                payload = await fetchEdgeNeuralBlob(text, cfg, 1);
-            } finally {
-                if (waitTimer) clearTimeout(waitTimer);
-            }
-            if (token !== notebookTtsState.token) return;
-            if (!alreadyCached) {
+                try {
+                    payload = await fetchEdgeNeuralBlob(text, cfg, 1);
+                } finally {
+                    clearTimeout(waitTimer);
+                }
+                if (token !== notebookTtsState.token) return;
                 updateNotebookTtsBarUI();
                 prefetchUpcomingNotebookTts(cfg, token);
             }
-            releaseNotebookTtsAudio();
+            // Clear visual highlight and old listeners WITHOUT calling audio.pause() so iOS keeps the background audio session alive
+            clearNotebookTtsHighlight();
+            const audio = getOrCreateNotebookTtsAudio();
+            audio.onended = null;
+            audio.onerror = null;
+            audio.ontimeupdate = null;
+            audio.onloadedmetadata = null;
             const segMap = prepareNotebookTtsHighlight(text, notebookTtsState.index);
             const url = payload.url || URL.createObjectURL(payload.blob);
-            const audio = getOrCreateNotebookTtsAudio();
             applyNotebookAudioRate(audio, notebookTtsState.rate);
             audio.onloadedmetadata = () => {
                 applyNotebookAudioRate(audio, notebookTtsState.rate);
@@ -15479,15 +15574,18 @@
                 if (token !== notebookTtsState.token) return;
                 clearNotebookTtsHighlight();
                 notebookTtsState.playing = false;
+                updateNotebookTtsMediaSession(false);
                 updateNotebookTtsBarUI();
             };
+            updateNotebookTtsMediaSession(true);
             await audio.play();
             if (token === notebookTtsState.token) {
                 const nextText = notebookTtsState.segments[notebookTtsState.index + 1];
                 const canEarlyAdvance = () => {
+                    if (document.hidden) return false; // When screen is locked, let native audio.onended drive clean transitions
                     if (cfg.loop || cfg.autoNext === false || !nextText) return false;
                     const nextKey = getNotebookTtsCacheKey(nextText, cfg);
-                    if (!notebookTtsResolvedKeys.has(nextKey)) return false;
+                    if (!notebookTtsResolvedPayloads.has(nextKey)) return false;
                     finishOnce();
                     return true;
                 };
@@ -15771,11 +15869,13 @@
                 notebookTtsState.paused = true;
                 if (notebookTtsState.audio) notebookTtsState.audio.pause();
                 else window.speechSynthesis?.pause?.();
+                updateNotebookTtsMediaSession(false);
                 updateNotebookTtsBarUI();
             } else if (notebookTtsState.paused) {
                 notebookTtsState.paused = false;
                 if (notebookTtsState.audio) notebookTtsState.audio.play();
                 else window.speechSynthesis?.resume?.();
+                updateNotebookTtsMediaSession(true);
                 updateNotebookTtsBarUI();
             } else {
                 playCurrentNotebookTtsSegment();
@@ -15817,6 +15917,7 @@
             try { window.speechSynthesis?.cancel?.(); } catch (_) {}
             document.getElementById('nb-tts-settings')?.classList.remove('open');
             if (closeBar) notebookTtsState.open = false;
+            updateNotebookTtsMediaSession(false);
             updateNotebookTtsBarUI();
         };
 
@@ -21430,7 +21531,7 @@ ${(ctx.relevantNotes || []).length
     </style>
     <script src="./study-knowledge.js?v=20261213a"></script>
     <script src="./study-dict.js?v=20261213b"></script>
-    <script src="./study-exam-papers.js?v=20261213n"></script>
+    <script src="./study-exam-papers.js?v=20261217a"></script>
     <!-- PWA Service Worker 注册 -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {

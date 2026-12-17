@@ -763,6 +763,60 @@
                 padding-top: calc(14px + env(safe-area-inset-top, 0px));
                 padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
             }
+            .ep-immersive-nav {
+                position: absolute;
+                top: calc(10px + env(safe-area-inset-top, 0px));
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 26;
+                display: none;
+                align-items: center;
+                gap: 4px;
+                padding: 4px 8px;
+                border-radius: 999px;
+                background: color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
+                border: 1px solid var(--border, rgba(15, 23, 42, 0.1));
+                box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.18);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                user-select: none;
+                -webkit-user-select: none;
+                touch-action: manipulation;
+            }
+            #exam-paper-modal.ep-immersive .ep-immersive-nav {
+                display: inline-flex;
+            }
+            .ep-immersive-nav .ep-imm-btn {
+                width: 30px;
+                height: 30px;
+                min-width: 30px;
+                min-height: 30px;
+                border: 0;
+                border-radius: 999px;
+                background: transparent;
+                color: var(--foreground, #18181b);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 12px;
+                cursor: pointer;
+            }
+            .ep-immersive-nav .ep-imm-btn:hover {
+                background: var(--surface-secondary, #f4f4f5);
+            }
+            .ep-immersive-nav .ep-imm-btn:disabled {
+                opacity: 0.35;
+                pointer-events: none;
+            }
+            .ep-immersive-nav .ep-imm-page {
+                font-size: 12px;
+                font-weight: 700;
+                color: var(--foreground, #18181b);
+                padding: 0 6px;
+                min-width: 44px;
+                text-align: center;
+                font-variant-numeric: tabular-nums;
+            }
             .ep-spread.ep-zooming {
                 transform-origin: center top;
                 will-change: transform;
@@ -927,6 +981,12 @@
                             <div id="ep-spread" class="ep-spread"></div>
                         </div>
                     </div>
+                    <div id="ep-immersive-nav" class="ep-immersive-nav" aria-label="沉浸模式翻页控制">
+                        <button type="button" id="ep-imm-prev-btn" class="ep-imm-btn" title="上一页" aria-label="上一页"><i class="fas fa-chevron-left"></i></button>
+                        <span id="ep-imm-page-indicator" class="ep-imm-page">1 / 1</span>
+                        <button type="button" id="ep-imm-next-btn" class="ep-imm-btn" title="下一页" aria-label="下一页"><i class="fas fa-chevron-right"></i></button>
+                        <button type="button" id="ep-imm-exit-btn" class="ep-imm-btn" title="显示工具栏" aria-label="显示工具栏"><i class="fas fa-sliders-h"></i></button>
+                    </div>
                     <div id="ep-zoom-hud" class="ep-zoom-hud" aria-live="polite">100%</div>
                     <div class="ep-footer">
                         <div class="ep-page-nav">
@@ -1082,6 +1142,17 @@
         // Navigation & zoom
         document.getElementById('ep-prev-btn').addEventListener('click', () => stepPage(-1));
         document.getElementById('ep-next-btn').addEventListener('click', () => stepPage(1));
+        document.getElementById('ep-imm-prev-btn').addEventListener('click', () => stepPage(-1));
+        document.getElementById('ep-imm-next-btn').addEventListener('click', () => {
+            const total = getTotalPages();
+            const visible = getVisiblePages();
+            if (visible.length && visible[visible.length - 1] >= total && state.activePaper?.fileKind === 'board') {
+                addWhiteboardPage();
+            } else {
+                stepPage(1);
+            }
+        });
+        document.getElementById('ep-imm-exit-btn').addEventListener('click', () => setImmersive(false));
         document.getElementById('ep-zoom-out-btn').addEventListener('click', () => adjustZoom(-0.15));
         document.getElementById('ep-zoom-in-btn').addEventListener('click', () => adjustZoom(0.15));
         document.getElementById('ep-zoom-label').addEventListener('click', () => setZoom(1.0));
@@ -1206,23 +1277,30 @@
         let multiTapState = null; // 2-finger tap = Undo, 3-finger tap = Redo
         let multiTapBlocked = false; // blocked if stylus/palm/4+ fingers appear in this touch sequence
         let swipeState = null;    // horizontal swipe to turn page
+        let twoFingerSwipe = null; // 2-finger horizontal swipe to turn page (works even in drawing mode!)
+        const isPalmTouch = (t) => (t?.radiusX || 0) > 18 || (t?.radiusY || 0) > 18;
+        const isPenBusy = () => state.activePenCount > 0 || (Date.now() - state.lastPenUpAt) < 1200;
+        const isTouchCapable = () => ('ontouchstart' in window) && (navigator.maxTouchPoints || 0) > 0;
 
         stageEl.addEventListener('touchstart', (e) => {
             if (!state.open || state.step !== 'viewer') return;
             const touchesArr = Array.from(e.touches);
             const hasStylus = touchesArr.some(t => t?.touchType === 'stylus');
-            const hasPalm = touchesArr.some(t => (t?.radiusX || 0) > 24 || (t?.radiusY || 0) > 24);
-            if (hasStylus || hasPalm || state.activePenCount > 0 || Date.now() - state.lastPenUpAt < 500 || e.touches.length > 3) {
+            const hasPalm = touchesArr.some(isPalmTouch);
+            const penBusy = isPenBusy();
+            if (hasStylus || hasPalm || penBusy || e.touches.length > 3) {
                 multiTapState = null;
                 multiTapBlocked = true;
             }
-            // Track 1-finger swipe-to-turn-page when not drawing and zoom <= 1.05
+            // Track 1-finger swipe-to-turn-page in browse or Pencil-only mode
             if (e.touches.length === 1) {
                 const t = e.touches[0];
-                if (!hasStylus && !hasPalm && state.zoom <= 1.05 && (state.tool === 'browse' || state.pencilOnly)) {
+                if (!hasStylus && !hasPalm && !penBusy && (state.tool === 'browse' || state.pencilOnly)) {
                     swipeState = {
                         startX: t.clientX,
                         startY: t.clientY,
+                        startScrollLeft: stageEl.scrollLeft,
+                        maxScrollLeft: Math.max(0, stageEl.scrollWidth - stageEl.clientWidth),
                         time: Date.now(),
                         cancelled: false
                     };
@@ -1249,9 +1327,25 @@
                 tapStart = null;
                 lastTap = null;
                 endMouseDrag();
+                // Strictly block palm / Apple Pencil touches from triggering zoom or 2-finger swipe
+                if (hasStylus || hasPalm || penBusy) {
+                    pinchState = null;
+                    twoFingerSwipe = null;
+                    return;
+                }
                 const dist = getTouchDistance(e.touches[0], e.touches[1]);
-                if (dist > 10) {
-                    const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+                const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+                twoFingerSwipe = {
+                    startMidX: mid.x,
+                    startMidY: mid.y,
+                    lastMidX: mid.x,
+                    lastMidY: mid.y,
+                    startDist: dist,
+                    maxDistDelta: 0,
+                    time: Date.now()
+                };
+                // Only allow pinch-zoom in browse or Pencil-only mode with two clean fingertips
+                if ((state.tool === 'browse' || state.pencilOnly) && dist > 28) {
                     const spacer = document.getElementById('ep-zoom-spacer');
                     const spacerRect = spacer ? spacer.getBoundingClientRect() : stageEl.getBoundingClientRect();
                     const startZoom = state.zoom || 1;
@@ -1259,6 +1353,7 @@
                         startDist: dist,
                         startZoom,
                         currentZoom: startZoom,
+                        engaged: false,
                         // Logical 1.0x content point pinned under the two-finger midpoint
                         contentX: (mid.x - spacerRect.left) / startZoom,
                         contentY: (mid.y - spacerRect.top) / startZoom,
@@ -1266,7 +1361,11 @@
                         spacerOffsetLeft: spacer ? spacer.offsetLeft : 0,
                         spacerOffsetTop: spacer ? spacer.offsetTop : 0
                     };
+                } else {
+                    pinchState = null;
                 }
+            } else {
+                twoFingerSwipe = null;
             }
         }, { passive: false });
 
@@ -1278,10 +1377,28 @@
                 }));
                 if (movedDist > 14) multiTapState.moved = true;
             }
-            if (!pinchState || e.touches.length !== 2) return;
-            e.preventDefault();
+            if (e.touches.length !== 2) return;
+            const touchesArr = Array.from(e.touches);
+            if (touchesArr.some(t => t?.touchType === 'stylus') || touchesArr.some(isPalmTouch) || isPenBusy()) {
+                pinchState = null;
+                twoFingerSwipe = null;
+                return;
+            }
             const dist = getTouchDistance(e.touches[0], e.touches[1]);
             const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+            if (twoFingerSwipe) {
+                twoFingerSwipe.lastMidX = mid.x;
+                twoFingerSwipe.lastMidY = mid.y;
+                twoFingerSwipe.maxDistDelta = Math.max(twoFingerSwipe.maxDistDelta, Math.abs(dist - twoFingerSwipe.startDist));
+            }
+            if (!pinchState) return;
+            e.preventDefault();
+            if (!pinchState.engaged) {
+                // Deadzone: require clear pinch intent (>18px) so resting palm micro-shifts or 2-finger swipes never jitter zoom
+                if (Math.abs(dist - pinchState.startDist) < 18) return;
+                pinchState.engaged = true;
+                twoFingerSwipe = null;
+            }
             const nextZoom = clampZoom(pinchState.startZoom * (dist / pinchState.startDist));
             pinchState.currentZoom = nextZoom;
             state.zoom = nextZoom;
@@ -1302,6 +1419,7 @@
             if (isCancel) {
                 multiTapState = null;
                 swipeState = null;
+                twoFingerSwipe = null;
                 if (e.touches.length === 0) multiTapBlocked = false;
             } else if (e.touches.length === 0) {
                 const blocked = multiTapBlocked;
@@ -1312,11 +1430,29 @@
                     const count = multiTapState.count;
                     const moved = multiTapState.moved;
                     multiTapState = null;
-                    if (!blocked && !moved && elapsed < 240 && state.activePenCount === 0 && Date.now() - state.lastPenUpAt >= 500) {
+                    if (!blocked && !moved && elapsed < 240 && !isPenBusy()) {
                         if (count === 2) {
                             if (undoCurrentPage()) showZoomHud('已撤销');
                         } else if (count === 3) {
                             if (redoCurrentPage()) showZoomHud('已重做');
+                        }
+                    }
+                }
+                // Evaluate 2-finger horizontal swipe to turn page (works in drawing mode too!)
+                if (twoFingerSwipe) {
+                    const sw = twoFingerSwipe;
+                    twoFingerSwipe = null;
+                    const dx = sw.lastMidX - sw.startMidX;
+                    const dy = sw.lastMidY - sw.startMidY;
+                    const dt = Date.now() - sw.time;
+                    if (!blocked && dt < 520 && sw.maxDistDelta < 28 && Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                        const total = getTotalPages();
+                        const visible = getVisiblePages();
+                        if (dx < 0) {
+                            if (visible[visible.length - 1] < total) stepPage(1);
+                            else if (state.activePaper?.fileKind === 'board') addWhiteboardPage();
+                        } else if (dx > 0 && visible[0] > 1) {
+                            stepPage(-1);
                         }
                     }
                 }
@@ -1326,34 +1462,42 @@
                     const dx = t.clientX - swipeState.startX;
                     const dy = t.clientY - swipeState.startY;
                     const dt = Date.now() - swipeState.time;
+                    const atLeftEdge = swipeState.startScrollLeft <= 4;
+                    const atRightEdge = swipeState.startScrollLeft >= swipeState.maxScrollLeft - 4;
                     swipeState = null;
                     if (!blocked && dt < 460 && Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.6) {
                         const total = getTotalPages();
                         const visible = getVisiblePages();
-                        if (dx < 0) {
+                        if (dx < 0 && (state.zoom <= 1.05 || atRightEdge)) {
                             if (visible[visible.length - 1] < total) {
                                 stepPage(1);
                             } else if (state.activePaper?.fileKind === 'board') {
                                 addWhiteboardPage();
                             }
-                        } else if (dx > 0 && visible[0] > 1) {
+                        } else if (dx > 0 && (state.zoom <= 1.05 || atLeftEdge) && visible[0] > 1) {
                             stepPage(-1);
                         }
                     }
                 }
             }
             if (!pinchState || e.touches.length >= 2) return;
+            const wasEngaged = pinchState.engaged;
             pinchState = null;
-            lastPinchEndAt = Date.now();
-            scheduleCrispPdfRefresh();
+            if (wasEngaged) {
+                lastPinchEndAt = Date.now();
+                scheduleCrispPdfRefresh();
+            }
         };
         stageEl.addEventListener('touchend', finishPinch, { passive: true });
         stageEl.addEventListener('touchcancel', finishPinch, { passive: true });
 
-        // Safari (iOS / iPadOS / macOS Trackpad) native gesture events
+        // Safari native gesture events:
+        // Always preventDefault() to stop Safari from zooming the whole page,
+        // but ONLY drive exam zoom from gesturechange on non-touch Mac trackpads (touchscreens use palm-filtered touchstart/touchmove).
         stageEl.addEventListener('gesturestart', (e) => {
             if (!state.open || state.step !== 'viewer') return;
             e.preventDefault();
+            if (isTouchCapable() || isPenBusy()) return;
             clearTimeout(singleTapTimer);
             singleTapTimer = null;
             tapStart = null;
@@ -1370,7 +1514,7 @@
         stageEl.addEventListener('gesturechange', (e) => {
             if (!state.open || state.step !== 'viewer') return;
             e.preventDefault();
-            if (pinchState || !gestureState) return;
+            if (isTouchCapable() || pinchState || !gestureState) return;
             const nextZoom = clampZoom(gestureState.startZoom * (e.scale || 1));
             setZoom(nextZoom, {
                 clientX: Number.isFinite(e.clientX) ? e.clientX : gestureState.clientX,
@@ -2036,6 +2180,21 @@
         return Math.max(0.5, Math.min(preferredDpr, byPixels, bySide));
     }
 
+    function syncPageNavUI(label, prevDisabled, nextDisabled, immNextDisabled = nextDisabled) {
+        const indicator = document.getElementById('ep-page-indicator');
+        if (indicator) indicator.textContent = label;
+        const prevBtn = document.getElementById('ep-prev-btn');
+        const nextBtn = document.getElementById('ep-next-btn');
+        if (prevBtn) prevBtn.disabled = prevDisabled;
+        if (nextBtn) nextBtn.disabled = nextDisabled;
+        const immIndicator = document.getElementById('ep-imm-page-indicator');
+        if (immIndicator) immIndicator.textContent = label;
+        const immPrev = document.getElementById('ep-imm-prev-btn');
+        const immNext = document.getElementById('ep-imm-next-btn');
+        if (immPrev) immPrev.disabled = prevDisabled;
+        if (immNext) immNext.disabled = immNextDisabled;
+    }
+
     async function renderCurrentSpread() {
         const stage = document.getElementById('ep-stage');
         const spread = document.getElementById('ep-spread');
@@ -2046,12 +2205,8 @@
         if (state.activePaper?.fileKind === 'board') {
             const pages = getVisiblePages();
             const total = getTotalPages();
-            const indicator = document.getElementById('ep-page-indicator');
-            if (indicator) {
-                indicator.textContent = pages.length === 2 ? `${pages[0]}-${pages[1]} / ${total}` : `${pages[0]} / ${total}`;
-            }
-            document.getElementById('ep-prev-btn').disabled = pages[0] <= 1;
-            document.getElementById('ep-next-btn').disabled = pages[pages.length - 1] >= total;
+            const label = pages.length === 2 ? `${pages[0]}-${pages[1]} / ${total}` : `${pages[0]} / ${total}`;
+            syncPageNavUI(label, pages[0] <= 1, pages[pages.length - 1] >= total, false);
 
             const availW = Math.max(300, (stage.clientWidth || 900) - 44);
             const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
@@ -2095,10 +2250,7 @@
 
         // Word (.docx) sheet rendering with full Apple Pencil ink canvas overlay
         if (state.activePaper?.fileKind === 'docx') {
-            const indicator = document.getElementById('ep-page-indicator');
-            if (indicator) indicator.textContent = 'Word';
-            document.getElementById('ep-prev-btn').disabled = true;
-            document.getElementById('ep-next-btn').disabled = true;
+            syncPageNavUI('Word', true, true, true);
 
             const availW = Math.max(320, (stage.clientWidth || 900) - 44);
             const cssW = Math.round(Math.min(860, availW));
@@ -2142,12 +2294,8 @@
         clearTimeout(state.crispRefreshTimer);
         const pages = getVisiblePages();
         const total = state.pdfDoc.numPages;
-        const indicator = document.getElementById('ep-page-indicator');
-        if (indicator) {
-            indicator.textContent = pages.length === 2 ? `${pages[0]}-${pages[1]} / ${total}` : `${pages[0]} / ${total}`;
-        }
-        document.getElementById('ep-prev-btn').disabled = pages[0] <= 1;
-        document.getElementById('ep-next-btn').disabled = pages[pages.length - 1] >= total;
+        const label = pages.length === 2 ? `${pages[0]}-${pages[1]} / ${total}` : `${pages[0]} / ${total}`;
+        syncPageNavUI(label, pages[0] <= 1, pages[pages.length - 1] >= total);
 
         const availW = Math.max(300, (stage.clientWidth || 900) - 44);
         const targetPageW = pages.length === 2 ? Math.floor((availW - 18) / 2) : Math.min(920, availW);
