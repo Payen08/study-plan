@@ -8,8 +8,9 @@
     <title>冲刺计划 Pro</title>
 
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="冲刺计划">
     <meta name="theme-color" content="#f4f4f5">
 
@@ -1336,7 +1337,24 @@
         }
 
         .safe-area-top {
-            padding-top: env(safe-area-inset-top);
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        /* iPad / iOS PWA 顶部状态栏毛玻璃色条：防止滚动内容穿过时间与电量图标 */
+        body.safe-area-top::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: env(safe-area-inset-top, 0px);
+            background: rgba(244, 244, 245, 0.88);
+            backdrop-filter: blur(14px) saturate(1.4);
+            -webkit-backdrop-filter: blur(14px) saturate(1.4);
+            z-index: 9000;
+            pointer-events: none;
+        }
+        body.dark-mode.safe-area-top::before {
+            background: rgba(7, 7, 8, 0.88);
         }
 
         .safe-area-bottom {
