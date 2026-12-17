@@ -1276,8 +1276,9 @@
                 tapStart = null;
                 lastTap = null;
                 endMouseDrag();
-                // Block only stylus or palm touches from triggering zoom or 2-finger swipe
-                if (hasStylus || hasPalm) {
+                // Block only stylus touches from triggering 2-finger pinch/swipe;
+                // never block two fingers based on touch radius (thumbs on iPad often report large radiusX/Y).
+                if (hasStylus) {
                     pinchState = null;
                     twoFingerSwipe = null;
                     return;
@@ -1328,7 +1329,7 @@
             }
             if (e.touches.length !== 2) return;
             const touchesArr = Array.from(e.touches);
-            if (touchesArr.some(t => t?.touchType === 'stylus') || touchesArr.some(isPalmTouch)) {
+            if (touchesArr.some(t => t?.touchType === 'stylus')) {
                 pinchState = null;
                 twoFingerSwipe = null;
                 return;
@@ -1343,8 +1344,8 @@
             if (!pinchState) return;
             e.preventDefault();
             if (!pinchState.engaged) {
-                // Small deadzone (>8px) so 2-finger tap doesn't jitter zoom, while pinch responds immediately
-                if (Math.abs(dist - pinchState.startDist) < 8) return;
+                // Tiny deadzone (>4px) so 2-finger tap doesn't jitter zoom, while pinch responds immediately
+                if (Math.abs(dist - pinchState.startDist) < 4) return;
                 pinchState.engaged = true;
                 twoFingerSwipe = null;
             }
@@ -2420,10 +2421,19 @@
         }, { passive: false });
 
         canvas.addEventListener('touchmove', (e) => {
-            if ((activePointerId !== null || e.touches[0]?.touchType === 'stylus') && e.touches.length === 1) {
+            if (e.touches.length !== 1) return;
+            const isStylusTouch = e.touches[0]?.touchType === 'stylus';
+            // In Pencil-only mode, fingers NEVER draw — never preventDefault on finger touchmove so native pan/scroll always works!
+            if (isStylusTouch || (!state.pencilOnly && activePointerId !== null)) {
                 e.preventDefault();
             }
         }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (e.touches.length === 0 && activePointerId !== null && !currentStroke && !erasing) {
+                activePointerId = null;
+            }
+        }, { passive: true });
 
         canvas.addEventListener('pointerdown', (e) => {
             // In browse mode, still allow direct Apple Pencil writing!
