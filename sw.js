@@ -1,6 +1,6 @@
 // Study Plan PWA Service Worker
 // HTML uses Network-First with offline cache fallback; Supabase is never cached.
-const CACHE_NAME = 'study-plan-v20261217-pwa-tts-exam-v38';
+const CACHE_NAME = 'study-plan-v20261217-note-share-v39';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

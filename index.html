@@ -6129,12 +6129,210 @@
             padding: 0 13px !important;
         }
 
-        #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, #notebook-more-btn, .notebook-close-btn),
-        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-star-btn, #notebook-delete-btn, #notebook-more-btn, .notebook-close-btn) {
+        #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-share-btn, #notebook-star-btn, #notebook-delete-btn, #notebook-more-btn, .notebook-close-btn),
+        body.hero-ui #notebook-modal .notebook-modal-head-actions > :is(#notebook-find-btn, #notebook-share-btn, #notebook-star-btn, #notebook-delete-btn, #notebook-more-btn, .notebook-close-btn) {
             width: 40px !important;
             min-width: 40px !important;
             padding: 0 !important;
         }
+
+        /* HeroUI Note Share Modal */
+        #notebook-share-modal {
+            z-index: 12000;
+            padding: 16px;
+        }
+        .nb-share-card {
+            width: min(440px, 100%);
+            background: var(--surface, #ffffff);
+            color: var(--foreground, #18181b);
+            border: 1px solid color-mix(in srgb, var(--foreground, #18181b) 8%, transparent);
+            border-radius: 22px;
+            box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.28);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+        body.dark-mode .nb-share-card {
+            background: #18181b;
+            color: #f4f4f5;
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+        .nb-share-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 16px 18px 12px;
+        }
+        .nb-share-head-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .nb-share-icon-badge {
+            width: 34px;
+            height: 34px;
+            border-radius: 11px;
+            background: rgba(0, 111, 238, 0.12);
+            color: #006fee;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .nb-share-icon-badge svg { width: 18px; height: 18px; }
+        .nb-share-title {
+            font-size: 16px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .nb-share-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 999px;
+            border: none;
+            background: var(--surface-secondary, #f4f4f5);
+            color: var(--muted, #71717a);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        body.dark-mode .nb-share-close { background: #27272a; color: #a1a1aa; }
+        .nb-share-body {
+            padding: 4px 18px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .nb-share-note-pill {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: var(--surface-secondary, #f4f4f5);
+        }
+        body.dark-mode .nb-share-note-pill { background: #27272a; }
+        .nb-share-note-name {
+            font-size: 13.5px;
+            font-weight: 650;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .nb-share-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #17c964;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .nb-share-status::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: currentColor;
+        }
+        .nb-share-status.loading { color: #71717a; }
+        .nb-share-status.error { color: #f31260; }
+        .nb-share-url-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .nb-share-url-input {
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 40px;
+            padding: 0 12px;
+            border-radius: 12px;
+            border: 1px solid color-mix(in srgb, var(--foreground, #18181b) 10%, transparent);
+            background: var(--surface-secondary, #f4f4f5);
+            color: var(--foreground, #18181b);
+            font-size: 13px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            outline: none;
+        }
+        body.dark-mode .nb-share-url-input {
+            background: #27272a;
+            color: #f4f4f5;
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+        .nb-share-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .nb-share-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 40px;
+            padding: 0 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s ease, transform 0.12s ease, background 0.15s ease;
+            white-space: nowrap;
+        }
+        .nb-share-btn:active { transform: scale(0.97); }
+        .nb-share-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .nb-share-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+        .nb-share-btn.primary {
+            flex: 1 1 auto;
+            background: #006fee;
+            color: #ffffff;
+        }
+        .nb-share-btn.primary:hover:not(:disabled) { opacity: 0.92; }
+        .nb-share-btn.secondary {
+            background: var(--surface-secondary, #f4f4f5);
+            color: var(--foreground, #18181b);
+        }
+        body.dark-mode .nb-share-btn.secondary {
+            background: #27272a;
+            color: #f4f4f5;
+        }
+        .nb-share-btn.icon-only {
+            width: 40px;
+            padding: 0;
+            flex-shrink: 0;
+        }
+        .nb-share-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 4px;
+        }
+        .nb-share-link-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border: none;
+            background: transparent;
+            color: var(--muted, #71717a);
+            font-size: 12.5px;
+            font-weight: 600;
+            padding: 4px 6px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .nb-share-link-btn:hover { background: var(--surface-secondary, #f4f4f5); }
+        body.dark-mode .nb-share-link-btn:hover { background: #27272a; }
+        .nb-share-link-btn.danger { color: #f31260; }
+        .nb-share-link-btn svg { width: 15px; height: 15px; }
 
         #notebook-more-btn {
             display: none !important;
@@ -8115,6 +8313,7 @@
             #notebook-modal.nb-step-editor .notebook-folder-move-select,
             #notebook-modal.nb-step-editor #notebook-tts-btn,
             #notebook-modal.nb-step-editor #notebook-mode-btn,
+            #notebook-modal.nb-step-editor #notebook-share-btn,
             #notebook-modal.nb-step-editor #notebook-delete-btn {
                 display: none !important;
             }
@@ -10183,6 +10382,9 @@
                     <button id="notebook-mode-btn" class="notebook-entry-action-btn notebook-mode-btn" onclick="toggleNotebookEditMode()" title="切换到编辑模式" aria-label="切换到编辑模式" aria-controls="notebook-editor">
                         <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 22H20" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M13.8881 3.66293L14.6296 2.92142C15.8581 1.69286 17.85 1.69286 19.0786 2.92142C20.3071 4.14999 20.3071 6.14188 19.0786 7.37044L18.3371 8.11195M13.8881 3.66293C13.8881 3.66293 13.9807 5.23862 15.3711 6.62894C16.7614 8.01926 18.3371 8.11195 18.3371 8.11195M13.8881 3.66293L7.07106 10.4799C6.60933 10.9416 6.37846 11.1725 6.17992 11.4271C5.94571 11.7273 5.74491 12.0522 5.58107 12.396C5.44219 12.6874 5.33894 12.9972 5.13245 13.6167L4.25745 16.2417M4.25745 16.2417L4.04356 16.8833C3.94194 17.1882 4.02128 17.5243 4.2485 17.7515C4.47573 17.9787 4.81182 18.0581 5.11667 17.9564L5.75834 17.7426L8.38334 16.8675C9.00282 16.6611 9.31256 16.5578 9.60398 16.4189C9.94775 16.2551 10.2727 16.0543 10.5729 15.8201C10.8275 15.6215 11.0584 15.3907 11.5201 14.9289L18.3371 8.11195M5.75834 17.7426L4.25745 16.2417" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg><span class="notebook-mode-label">编辑</span>
                     </button>
+                    <button id="notebook-share-btn" class="notebook-entry-action-btn" onclick="openNotebookShareModal()" title="分享只读链接" aria-label="分享只读链接">
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 12C9 13.3807 7.88071 14.5 6.5 14.5C5.11929 14.5 4 13.3807 4 12C4 10.6193 5.11929 9.5 6.5 9.5C7.88071 9.5 9 10.6193 9 12Z" stroke="currentColor" stroke-width="1.65"/><path d="M14 6.5L9 10" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M14 17.5L9 14" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M19 18.5C19 19.8807 17.8807 21 16.5 21C15.1193 21 14 19.8807 14 18.5C14 17.1193 15.1193 16 16.5 16C17.8807 16 19 17.1193 19 18.5Z" stroke="currentColor" stroke-width="1.65"/><path d="M19 5.5C19 6.88071 17.8807 8 16.5 8C15.1193 8 14 6.88071 14 5.5C14 4.11929 15.1193 3 16.5 3C17.8807 3 19 4.11929 19 5.5Z" stroke="currentColor" stroke-width="1.65"/></svg>
+                    </button>
                     <button id="notebook-star-btn" class="notebook-entry-action-btn" onclick="toggleNotebookStar()" title="标星置顶">
                         <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.67589 7.62805L6.03954 7.77203C3.57986 8.32856 2.35002 8.60682 2.05742 9.54773C1.76482 10.4886 2.60325 11.4691 4.2801 13.4299L4.71392 13.9372C5.19043 14.4944 5.42868 14.773 5.53586 15.1177C5.64305 15.4624 5.60703 15.8341 5.53498 16.5776L5.4694 17.2544C5.21588 19.8706 5.08912 21.1787 5.85515 21.7602C6.62118 22.3417 7.77268 21.8115 10.0757 20.7512L10.6715 20.4768C11.3259 20.1755 11.6531 20.0248 12 20.0248C12.3469 20.0248 12.6741 20.1755 13.3285 20.4768L13.9243 20.7512C16.2273 21.8115 17.3788 22.3417 18.1449 21.7602C18.9109 21.1787 18.7841 19.8706 18.5306 17.2544L18.465 16.5776C18.393 15.8341 18.357 15.4624 18.4641 15.1177C18.5713 14.773 18.8096 14.4944 19.2861 13.9372L19.7199 13.4299C21.3968 11.4691 22.2352 10.4886 21.9426 9.54773C21.65 8.60682 20.4201 8.32856 17.9605 7.77203L17.3241 7.62805C16.6251 7.4699 16.2757 7.39083 15.9951 7.17781C15.7144 6.96479 15.5345 6.64193 15.1745 5.99623L14.8468 5.40837C13.5802 3.13612 12.9469 2 12 2C11.0531 2 10.4198 3.13613 9.15316 5.40838L8.82547 5.99623C8.46553 6.64194 8.28555 6.96479 8.00494 7.17781C7.72433 7.39083 7.37485 7.4699 6.67589 7.62805Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
                     </button>
@@ -10203,6 +10405,10 @@
                     <button type="button" id="nb-more-mode-item" class="nb-more-item" role="menuitem" onclick="closeNotebookMoreMenu(); toggleNotebookEditMode()">
                         <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 22H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13.8881 3.66293L14.6296 2.92142C15.8581 1.69286 17.85 1.69286 19.0786 2.92142C20.3071 4.14999 20.3071 6.14188 19.0786 7.37044L18.3371 8.11195M13.8881 3.66293L7.07106 10.4799C6.17992 11.4271 5.58107 12.396 5.13245 13.6167L4.04356 16.8833C3.94194 17.1882 4.02128 17.5243 4.2485 17.7515C4.47573 17.9787 4.81182 18.0581 5.11667 17.9564L8.38334 16.8675C9.60398 16.4189 10.5729 15.8201 11.5201 14.9289L18.3371 8.11195" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                         <span id="nb-more-mode-label">编辑笔记</span>
+                    </button>
+                    <button type="button" class="nb-more-item" role="menuitem" onclick="closeNotebookMoreMenu(); openNotebookShareModal()">
+                        <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 12C9 13.3807 7.88071 14.5 6.5 14.5C5.11929 14.5 4 13.3807 4 12C4 10.6193 5.11929 9.5 6.5 9.5C7.88071 9.5 9 10.6193 9 12Z" stroke="currentColor" stroke-width="2"/><path d="M14 6.5L9 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14 17.5L9 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 18.5C19 19.8807 17.8807 21 16.5 21C15.1193 21 14 19.8807 14 18.5C14 17.1193 15.1193 16 16.5 16C17.8807 16 19 17.1193 19 18.5Z" stroke="currentColor" stroke-width="2"/><path d="M19 5.5C19 6.88071 17.8807 8 16.5 8C15.1193 8 14 6.88071 14 5.5C14 4.11929 15.1193 3 16.5 3C17.8807 3 19 4.11929 19 5.5Z" stroke="currentColor" stroke-width="2"/></svg>
+                        <span>分享链接</span>
                     </button>
                     <button type="button" class="nb-more-item danger" role="menuitem" onclick="closeNotebookMoreMenu(); deleteCurrentNotebookEntry()">
                         <svg class="nb-solar-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5001 6H3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.8332 8.5L18.3732 15.3991C18.1077 19.3815 17.2427 20.1907 16.3777 21H11.6132C7.62195 21 6.75694 20.1907 5.89194 19.3815L5.1665 8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.5 11L10 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14.5 11L14 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -10420,6 +10626,51 @@
                         <div id="nb-history-list" class="nb-history-list"></div>
                     </div>
                 </section>
+            </div>
+        </div>
+    </div>
+
+    <div id="notebook-share-modal" class="modal-overlay" onclick="if(event.target===this) closeNotebookShareModal()">
+        <div class="nb-share-card" role="dialog" aria-modal="true" aria-labelledby="nb-share-dialog-title">
+            <div class="nb-share-head">
+                <div class="nb-share-head-left">
+                    <span class="nb-share-icon-badge" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M9 12C9 13.3807 7.88071 14.5 6.5 14.5C5.11929 14.5 4 13.3807 4 12C4 10.6193 5.11929 9.5 6.5 9.5C7.88071 9.5 9 10.6193 9 12Z" stroke="currentColor" stroke-width="1.65"/><path d="M14 6.5L9 10" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M14 17.5L9 14" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M19 18.5C19 19.8807 17.8807 21 16.5 21C15.1193 21 14 19.8807 14 18.5C14 17.1193 15.1193 16 16.5 16C17.8807 16 19 17.1193 19 18.5Z" stroke="currentColor" stroke-width="1.65"/><path d="M19 5.5C19 6.88071 17.8807 8 16.5 8C15.1193 8 14 6.88071 14 5.5C14 4.11929 15.1193 3 16.5 3C17.8807 3 19 4.11929 19 5.5Z" stroke="currentColor" stroke-width="1.65"/></svg>
+                    </span>
+                    <div id="nb-share-dialog-title" class="nb-share-title">只读链接分享</div>
+                </div>
+                <button type="button" class="nb-share-close" onclick="closeNotebookShareModal()" aria-label="关闭">&times;</button>
+            </div>
+            <div class="nb-share-body">
+                <div class="nb-share-note-pill">
+                    <span id="nb-share-note-name" class="nb-share-note-name">无标题笔记</span>
+                    <span id="nb-share-status" class="nb-share-status loading">生成中</span>
+                </div>
+                <div class="nb-share-url-row">
+                    <input type="text" id="nb-share-url-input" class="nb-share-url-input" readonly value="" aria-label="分享链接" onclick="this.select()">
+                    <button type="button" id="nb-share-copy-btn" class="nb-share-btn secondary icon-only" onclick="copyNotebookShareLink()" title="复制链接" aria-label="复制链接" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 11C6 8.17157 6 6.75736 6.87868 5.87868C7.75736 5 9.17157 5 12 5H15C17.8284 5 19.2426 5 20.1213 5.87868C21 6.75736 21 8.17157 21 11V16C21 18.8284 21 20.2426 20.1213 21.1213C19.2426 22 17.8284 22 15 22H12C9.17157 22 7.75736 22 6.87868 21.1213C6 20.2426 6 18.8284 6 16V11Z" stroke="currentColor" stroke-width="1.65"/><path d="M6 19C4.34315 19 3 17.6569 3 16V10C3 6.22876 3 4.34315 4.17157 3.17157C5.34315 2 7.22876 2 11 2H15C16.6569 2 18 3.34315 18 5" stroke="currentColor" stroke-width="1.65"/></svg>
+                    </button>
+                </div>
+                <div class="nb-share-actions">
+                    <button type="button" id="nb-share-wechat-btn" class="nb-share-btn primary" onclick="shareNotebookLinkToWechat()" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.33 3.66996C20.1408 3.48213 19.9035 3.35008 19.6442 3.28833C19.3849 3.22659 19.1135 3.23753 18.86 3.31996L4.23 8.19996C3.95867 8.28593 3.71891 8.45039 3.54099 8.67255C3.36307 8.89471 3.25498 9.16462 3.23037 9.44818C3.20576 9.73174 3.26573 10.0162 3.40271 10.2657C3.5397 10.5152 3.74754 10.7185 4 10.85L10.07 13.85L13.07 19.94C13.1906 20.1783 13.3751 20.3785 13.6029 20.518C13.8307 20.6575 14.0929 20.7309 14.36 20.73H14.46C14.7461 20.7089 15.0192 20.6023 15.2439 20.4239C15.4686 20.2456 15.6345 20.0038 15.72 19.73L20.67 5.13996C20.7584 4.88789 20.7734 4.6159 20.7132 4.35565C20.653 4.09541 20.5201 3.85762 20.33 3.66996Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.07 13.85L14.5 9.42" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
+                        <span>发给微信</span>
+                    </button>
+                    <button type="button" id="nb-share-open-btn" class="nb-share-btn secondary icon-only" onclick="previewNotebookShareLink()" title="新窗口预览" aria-label="新窗口预览" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 11L21.2 2.8" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M22 6.8V2H17.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 2H9C4 2 2 4 2 9V15C2 20 4 22 9 22H15C20 22 22 20 22 15V13" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                </div>
+                <div class="nb-share-foot">
+                    <button type="button" id="nb-share-sync-btn" class="nb-share-link-btn" onclick="publishNotebookShare(true)" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C15.3 2 18.22 3.6 20.04 6.06" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M20.5 2.5V6.5H16.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span>同步最新内容</span>
+                    </button>
+                    <button type="button" id="nb-share-revoke-btn" class="nb-share-link-btn danger" onclick="revokeNotebookShare()" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 9.5L9.5 14.5M9.5 9.5L14.5 14.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.65"/></svg>
+                        <span>取消分享</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -16531,6 +16782,203 @@
             renderNotebookEntries();
             setNotebookMobileStep('editor');
             showToast(entry.pinned ? '已标星置顶' : '已取消标星');
+        };
+
+        // ================= 多维笔记只读链接分享 =================
+        const NOTEBOOK_SHARE_MAP_KEY = 'study_note_share_tokens';
+        let activeNotebookShareUrl = '';
+        let activeNotebookShareTitle = '';
+
+        function readNotebookShareMap() {
+            try { return JSON.parse(localStorage.getItem(NOTEBOOK_SHARE_MAP_KEY) || '{}') || {}; } catch (_) { return {}; }
+        }
+        function writeNotebookShareMap(map) {
+            try { localStorage.setItem(NOTEBOOK_SHARE_MAP_KEY, JSON.stringify(map || {})); } catch (_) {}
+        }
+        function generateNotebookShareToken() {
+            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+            let out = 'n';
+            const bytes = new Uint8Array(10);
+            if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+            else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            for (let i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length];
+            return out;
+        }
+        function buildNotebookShareUrl(token) {
+            const rel = `share.html?id=${encodeURIComponent(token)}`;
+            if (IS_FILE_ORIGIN) return `https://payen08.github.io/study-plan/${rel}`;
+            try { return new URL(rel, window.location.href).href; } catch (_) { return `https://payen08.github.io/study-plan/${rel}`; }
+        }
+        async function upsertSharedNoteRow(rowId, payload) {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/study_progress?on_conflict=id`, {
+                method: 'POST',
+                headers: {
+                    apikey: SUPABASE_KEY,
+                    Authorization: `Bearer ${SUPABASE_KEY}`,
+                    'Content-Type': 'application/json',
+                    Prefer: 'resolution=merge-duplicates,return=minimal'
+                },
+                body: JSON.stringify([{ id: rowId, data: payload }])
+            });
+            if (!res.ok) {
+                const detail = await res.text().catch(() => '');
+                throw new Error(`HTTP ${res.status}${detail ? ': ' + detail.slice(0, 80) : ''}`);
+            }
+        }
+        async function copyTextWithFallback(text) {
+            if (navigator.clipboard?.writeText) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch (_) {}
+            }
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            ta.setSelectionRange(0, ta.value.length);
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (_) {}
+            ta.remove();
+            return ok;
+        }
+        function setNotebookShareUiState(mode, url = '') {
+            const statusEl = document.getElementById('nb-share-status');
+            const inputEl = document.getElementById('nb-share-url-input');
+            const btns = ['nb-share-copy-btn', 'nb-share-wechat-btn', 'nb-share-open-btn', 'nb-share-sync-btn', 'nb-share-revoke-btn'];
+            const ready = mode === 'ready';
+            if (statusEl) {
+                statusEl.className = `nb-share-status${mode === 'loading' ? ' loading' : (mode === 'error' ? ' error' : '')}`;
+                statusEl.textContent = mode === 'loading' ? '生成中' : (mode === 'error' ? '生成失败' : '已开启只读');
+            }
+            if (inputEl) inputEl.value = url || '';
+            btns.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = !ready;
+            });
+            activeNotebookShareUrl = ready ? url : '';
+        }
+
+        window.openNotebookShareModal = async () => {
+            if (notebookEditorDirty) commitNotebookDraft();
+            notebookEditorDirty = false;
+            const entry = notebookCurrentEntryId ? currentState.notebookEntries?.[notebookCurrentEntryId] : null;
+            if (!entry) {
+                showToast('先写一点内容再分享');
+                return;
+            }
+            const title = (entry.title || '无标题笔记').trim();
+            activeNotebookShareTitle = title;
+            const nameEl = document.getElementById('nb-share-note-name');
+            if (nameEl) nameEl.textContent = title;
+            const modal = document.getElementById('notebook-share-modal');
+            if (modal) modal.classList.add('active');
+            await window.publishNotebookShare(false);
+        };
+
+        window.closeNotebookShareModal = () => {
+            document.getElementById('notebook-share-modal')?.classList.remove('active');
+        };
+
+        window.publishNotebookShare = async (isManualSync = false) => {
+            if (notebookEditorDirty) commitNotebookDraft();
+            const entry = notebookCurrentEntryId ? currentState.notebookEntries?.[notebookCurrentEntryId] : null;
+            if (!entry) return;
+            const shareMap = readNotebookShareMap();
+            let token = entry.shareToken || shareMap[entry.id]?.token || '';
+            const isNew = !token;
+            if (!token) token = generateNotebookShareToken();
+
+            setNotebookShareUiState('loading', isNew ? '' : buildNotebookShareUrl(token));
+            const subjectName = (typeof getSubjectNameByType === 'function' ? getSubjectNameByType(entry.subjectType || notebookComposeSubject) : '') || '';
+            const folders = (typeof getNotebookFoldersBySubject === 'function' ? getNotebookFoldersBySubject(entry.subjectType || notebookComposeSubject) : []) || [];
+            const folderName = folders.find(f => f.id === entry.folderId)?.name || '';
+            const nowIso = new Date().toISOString();
+            const payload = {
+                type: 'shared_note',
+                revoked: false,
+                title: (entry.title || '无标题笔记').trim(),
+                content: entry.content || '',
+                contentFormat: entry.contentFormat === 'markdown' ? 'markdown' : 'html',
+                subjectName,
+                folderName,
+                updatedAt: nowIso
+            };
+            try {
+                await upsertSharedNoteRow(`share_note_${token}`, payload);
+                entry.shareToken = token;
+                entry.sharedAt = nowIso;
+                shareMap[entry.id] = { token, sharedAt: nowIso };
+                writeNotebookShareMap(shareMap);
+                save();
+                const url = buildNotebookShareUrl(token);
+                setNotebookShareUiState('ready', url);
+                if (isManualSync) showToast('已同步最新笔记内容到分享链接');
+            } catch (err) {
+                console.error('[share] publish failed:', err);
+                setNotebookShareUiState('error', '');
+                showToast('生成分享链接失败，请检查网络');
+            }
+        };
+
+        window.copyNotebookShareLink = async () => {
+            if (!activeNotebookShareUrl) return;
+            const ok = await copyTextWithFallback(activeNotebookShareUrl);
+            showToast(ok ? '已复制分享链接' : '复制失败，请长按链接手动复制');
+        };
+
+        window.shareNotebookLinkToWechat = async () => {
+            if (!activeNotebookShareUrl) return;
+            const title = activeNotebookShareTitle || '笔记分享';
+            const shareText = `《${title}》\n${activeNotebookShareUrl}`;
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({ title, text: `《${title}》`, url: activeNotebookShareUrl });
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+            const ok = await copyTextWithFallback(shareText);
+            showToast(ok ? '已复制链接，可直接粘贴到微信发送' : '请复制上方链接发给微信好友');
+        };
+
+        window.previewNotebookShareLink = () => {
+            if (!activeNotebookShareUrl) return;
+            window.open(activeNotebookShareUrl, '_blank', 'noopener,noreferrer');
+        };
+
+        window.revokeNotebookShare = async () => {
+            const entry = notebookCurrentEntryId ? currentState.notebookEntries?.[notebookCurrentEntryId] : null;
+            if (!entry) return;
+            const shareMap = readNotebookShareMap();
+            const token = entry.shareToken || shareMap[entry.id]?.token;
+            if (!token) {
+                window.closeNotebookShareModal();
+                return;
+            }
+            if (!confirm('取消分享后，已发出的链接将立即失效，确定继续吗？')) return;
+            setNotebookShareUiState('loading', activeNotebookShareUrl);
+            try {
+                await upsertSharedNoteRow(`share_note_${token}`, {
+                    type: 'shared_note',
+                    revoked: true,
+                    revokedAt: new Date().toISOString()
+                });
+                delete entry.shareToken;
+                delete entry.sharedAt;
+                delete shareMap[entry.id];
+                writeNotebookShareMap(shareMap);
+                save();
+                window.closeNotebookShareModal();
+                showToast('已取消分享，链接已失效');
+            } catch (err) {
+                console.error('[share] revoke failed:', err);
+                setNotebookShareUiState('ready', activeNotebookShareUrl);
+                showToast('取消分享失败，请重试');
+            }
         };
 
         window.deleteCurrentNotebookEntry = () => {

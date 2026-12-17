@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>笔记分享 · 多维笔记本</title>
+    <meta name="description" content="来自多维笔记本的只读笔记分享">
+    <meta property="og:title" content="笔记分享 · 多维笔记本">
+    <meta property="og:description" content="点击查看完整只读笔记内容">
+    <meta property="og:image" content="https://payen08.github.io/study-plan/icon-512.png">
+    <meta property="og:type" content="article">
+    <link rel="icon" type="image/png" href="./icon-512.png">
+    <link rel="apple-touch-icon" href="./icon-512.png">
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --surface-2: #f4f4f5;
+            --border: rgba(15, 23, 42, 0.08);
+            --text: #18181b;
+            --muted: #71717a;
+            --accent: #006fee;
+            --accent-soft: rgba(0, 111, 238, 0.10);
+            --code-bg: #f4f4f5;
+            --quote-bg: #f8fafc;
+            --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+            --font-size: 16px;
+        }
+        body.dark {
+            --bg: #09090b;
+            --surface: #18181b;
+            --surface-2: #27272a;
+            --border: rgba(255, 255, 255, 0.09);
+            --text: #f4f4f5;
+            --muted: #a1a1aa;
+            --accent: #3b82f6;
+            --accent-soft: rgba(59, 130, 246, 0.16);
+            --code-bg: #27272a;
+            --quote-bg: #202024;
+            --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            line-height: 1.75;
+            -webkit-font-smoothing: antialiased;
+        }
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+            background: color-mix(in srgb, var(--surface) 86%, transparent);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+        }
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .brand img {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            flex-shrink: 0;
+            object-fit: cover;
+        }
+        .brand-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            height: 24px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 140px;
+        }
+        .chip.accent {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+        .top-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            background: var(--surface-2);
+            color: var(--text);
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+        }
+        .icon-btn:hover { background: color-mix(in srgb, var(--surface-2) 70%, var(--accent) 12%); }
+        .icon-btn:active { transform: scale(0.95); }
+        .icon-btn.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+        .icon-btn svg { width: 18px; height: 18px; }
+        .icon-btn[hidden] { display: none; }
+        .font-pill {
+            display: inline-flex;
+            align-items: center;
+            height: 34px;
+            padding: 0 10px;
+            border-radius: 999px;
+            border: none;
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .page-wrap {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 20px 16px calc(48px + env(safe-area-inset-bottom, 0px));
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            padding: 28px 28px 34px;
+        }
+        .doc-title {
+            margin: 0 0 10px;
+            font-size: 26px;
+            line-height: 1.32;
+            font-weight: 750;
+            letter-spacing: -0.02em;
+            word-break: break-word;
+        }
+        .doc-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            color: var(--muted);
+            padding-bottom: 18px;
+            margin-bottom: 22px;
+            border-bottom: 1px solid var(--border);
+        }
+        .doc-body {
+            font-size: var(--font-size);
+            line-height: 1.82;
+            word-break: break-word;
+        }
+        .doc-body > :first-child { margin-top: 0; }
+        .doc-body > :last-child { margin-bottom: 0; }
+        .doc-body h1, .doc-body h2, .doc-body h3, .doc-body h4 {
+            margin: 1.45em 0 0.6em;
+            line-height: 1.38;
+            font-weight: 700;
+            scroll-margin-top: 72px;
+        }
+        .doc-body h1 { font-size: 1.45em; }
+        .doc-body h2 { font-size: 1.28em; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+        .doc-body h3 { font-size: 1.12em; }
+        .doc-body h4 { font-size: 1.02em; }
+        .doc-body p { margin: 0.75em 0; }
+        .doc-body ul, .doc-body ol { margin: 0.75em 0; padding-left: 1.55em; }
+        .doc-body li { margin: 0.32em 0; }
+        .doc-body blockquote {
+            margin: 1em 0;
+            padding: 10px 14px;
+            border-left: 3px solid var(--accent);
+            background: var(--quote-bg);
+            border-radius: 0 12px 12px 0;
+            color: var(--muted);
+        }
+        .doc-body blockquote p { margin: 0.35em 0; }
+        .doc-body code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.88em;
+            padding: 2px 6px;
+            border-radius: 6px;
+            background: var(--code-bg);
+        }
+        .doc-body pre {
+            margin: 1em 0;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: var(--code-bg);
+            overflow-x: auto;
+            line-height: 1.55;
+        }
+        .doc-body pre code {
+            padding: 0;
+            background: transparent;
+            font-size: 0.86em;
+        }
+        .doc-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1em 0;
+            font-size: 0.92em;
+            display: block;
+            overflow-x: auto;
+        }
+        .doc-body th, .doc-body td {
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            text-align: left;
+        }
+        .doc-body th { background: var(--surface-2); font-weight: 650; }
+        .doc-body img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            margin: 0.8em 0;
+            display: block;
+        }
+        .doc-body hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 1.5em 0;
+        }
+        .doc-body a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+        }
+        .doc-body mark {
+            background: rgba(250, 204, 21, 0.36);
+            color: inherit;
+            padding: 0 3px;
+            border-radius: 4px;
+        }
+        .toc-drawer {
+            position: fixed;
+            top: calc(56px + env(safe-area-inset-top, 0px));
+            right: 16px;
+            z-index: 40;
+            width: min(300px, calc(100vw - 32px));
+            max-height: 62vh;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+            padding: 10px;
+        }
+        .toc-drawer[hidden] { display: none; }
+        .toc-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            border: none;
+            background: transparent;
+            color: var(--text);
+            padding: 7px 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            line-height: 1.45;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .toc-item:hover { background: var(--surface-2); }
+        .toc-item[data-level="2"] { padding-left: 18px; }
+        .toc-item[data-level="3"] { padding-left: 28px; color: var(--muted); font-size: 12.5px; }
+        .toc-item[data-level="4"] { padding-left: 36px; color: var(--muted); font-size: 12px; }
+        .state-box {
+            text-align: center;
+            padding: 56px 20px;
+            color: var(--muted);
+        }
+        .state-box h2 {
+            margin: 12px 0 6px;
+            font-size: 18px;
+            color: var(--text);
+        }
+        .state-box p { margin: 0; font-size: 14px; }
+        .spinner {
+            width: 28px;
+            height: 28px;
+            border: 2.5px solid var(--surface-2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            margin: 0 auto 12px;
+            animation: spin 0.75s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .footer {
+            margin-top: 18px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+        }
+        @media (max-width: 640px) {
+            .page-wrap { padding: 12px 10px calc(36px + env(safe-area-inset-bottom, 0px)); }
+            .card { padding: 20px 16px 26px; border-radius: 16px; }
+            .doc-title { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <img src="./icon-512.png" alt="Study Plan">
+            <div class="brand-meta">
+                <span id="share-subject-chip" class="chip accent" hidden></span>
+                <span id="share-folder-chip" class="chip" hidden></span>
+            </div>
+        </div>
+        <div class="top-actions">
+            <button type="button" id="share-toc-btn" class="icon-btn" hidden title="大纲" aria-label="大纲">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7L4 7" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M15 12L4 12" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M9 17H4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
+            </button>
+            <button type="button" id="share-font-btn" class="font-pill" title="切换字号">A</button>
+            <button type="button" id="share-theme-btn" class="icon-btn" title="切换深浅色" aria-label="切换深浅色">
+                <svg id="share-theme-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <nav id="share-toc-drawer" class="toc-drawer" hidden aria-label="文章大纲"></nav>
+
+    <main class="page-wrap">
+        <article class="card">
+            <div id="share-loading" class="state-box">
+                <div class="spinner"></div>
+                <p>正在加载笔记…</p>
+            </div>
+            <div id="share-error" class="state-box" hidden>
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" style="color:var(--muted);" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.65"/><path d="M12 7V13" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1" fill="currentColor"/></svg>
+                <h2 id="share-error-title">链接已失效</h2>
+                <p id="share-error-desc">该分享链接不存在，或已被作者取消分享。</p>
+            </div>
+            <div id="share-content" hidden>
+                <h1 id="share-title" class="doc-title"></h1>
+                <div id="share-meta" class="doc-meta"></div>
+                <div id="share-body" class="doc-body"></div>
+            </div>
+        </article>
+        <div class="footer">只读分享 · 多维笔记本</div>
+    </main>
+
+    <script src="./vendor/marked-18.1.2.umd.js"></script>
+    <script src="./vendor/purify-3.4.17.min.js"></script>
+    <script src="./vendor/turndown-7.2.4.js"></script>
+    <script src="./study-markdown.js"></script>
+    <script>
+        (function () {
+            'use strict';
+            const SUPABASE_URL = 'https://atpywxgykzhgtzhdpqbe.supabase.co';
+            const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0cHl3eGd5a3poZ3R6aGRwcWJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3NTAxNzYsImV4cCI6MjA4MDMyNjE3Nn0.UCd3qH2xpR7BpDFkCHUBkEgHXkj3uG1hUW-qMZ7Ys7s';
+
+            // Theme
+            const savedTheme = localStorage.getItem('study_share_theme');
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) document.body.classList.add('dark');
+            const themeBtn = document.getElementById('share-theme-btn');
+            const syncThemeIcon = () => {
+                const isDark = document.body.classList.contains('dark');
+                document.getElementById('share-theme-icon').innerHTML = isDark
+                    ? '<circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="1.65"/><path d="M12 2V4M12 20V22M4 12H2M22 12H20M19.07 4.93L17.66 6.34M6.34 17.66L4.93 19.07M19.07 19.07L17.66 17.66M6.34 6.34L4.93 4.93" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>'
+                    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>';
+            };
+            syncThemeIcon();
+            themeBtn.addEventListener('click', () => {
+                document.body.classList.toggle('dark');
+                localStorage.setItem('study_share_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+                syncThemeIcon();
+            });
+
+            // Font size cycle
+            const fontSizes = [
+                { px: '15px', label: 'A-' },
+                { px: '16px', label: 'A' },
+                { px: '18px', label: 'A+' }
+            ];
+            let fontIdx = Number(localStorage.getItem('study_share_font_idx') || 1);
+            if (!Number.isInteger(fontIdx) || fontIdx < 0 || fontIdx >= fontSizes.length) fontIdx = 1;
+            const fontBtn = document.getElementById('share-font-btn');
+            const applyFont = () => {
+                document.documentElement.style.setProperty('--font-size', fontSizes[fontIdx].px);
+                fontBtn.textContent = fontSizes[fontIdx].label;
+            };
+            applyFont();
+            fontBtn.addEventListener('click', () => {
+                fontIdx = (fontIdx + 1) % fontSizes.length;
+                localStorage.setItem('study_share_font_idx', String(fontIdx));
+                applyFont();
+            });
+
+            // TOC drawer
+            const tocBtn = document.getElementById('share-toc-btn');
+            const tocDrawer = document.getElementById('share-toc-drawer');
+            tocBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const open = tocDrawer.hidden;
+                tocDrawer.hidden = !open;
+                tocBtn.classList.toggle('active', open);
+            });
+            document.addEventListener('click', (e) => {
+                if (!tocDrawer.hidden && !tocDrawer.contains(e.target) && e.target !== tocBtn) {
+                    tocDrawer.hidden = true;
+                    tocBtn.classList.remove('active');
+                }
+            });
+
+            function showError(title, desc) {
+                document.getElementById('share-loading').hidden = true;
+                document.getElementById('share-content').hidden = true;
+                document.getElementById('share-error-title').textContent = title;
+                document.getElementById('share-error-desc').textContent = desc;
+                document.getElementById('share-error').hidden = false;
+            }
+
+            function formatTime(iso) {
+                if (!iso) return '';
+                const d = new Date(iso);
+                if (Number.isNaN(d.getTime())) return '';
+                const pad = n => String(n).padStart(2, '0');
+                return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            }
+
+            function countWords(text) {
+                const clean = String(text || '').replace(/\s+/g, '');
+                return clean.length;
+            }
+
+            async function init() {
+                const params = new URLSearchParams(window.location.search);
+                const token = (params.get('id') || '').trim();
+                if (!token || !/^[a-zA-Z0-9_-]{6,64}$/.test(token)) {
+                    showError('无效的分享链接', '请检查链接是否完整。');
+                    return;
+                }
+                const rowId = `share_note_${token}`;
+                try {
+                    const res = await fetch(
+                        `${SUPABASE_URL}/rest/v1/study_progress?id=eq.${encodeURIComponent(rowId)}&select=data,updated_at`,
+                        {
+                            headers: {
+                                apikey: SUPABASE_KEY,
+                                Authorization: `Bearer ${SUPABASE_KEY}`,
+                                Accept: 'application/json'
+                            }
+                        }
+                    );
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const rows = await res.json();
+                    const row = Array.isArray(rows) ? rows[0] : null;
+                    const note = row?.data;
+                    if (!note || note.type !== 'shared_note' || note.revoked) {
+                        showError('链接已失效', '该分享链接不存在，或已被作者取消分享。');
+                        return;
+                    }
+
+                    const title = String(note.title || '无标题笔记').trim();
+                    document.title = `${title} · 笔记分享`;
+
+                    if (note.subjectName) {
+                        const sc = document.getElementById('share-subject-chip');
+                        sc.textContent = note.subjectName;
+                        sc.hidden = false;
+                    }
+                    if (note.folderName) {
+                        const fc = document.getElementById('share-folder-chip');
+                        fc.textContent = note.folderName;
+                        fc.hidden = false;
+                    }
+
+                    document.getElementById('share-title').textContent = title;
+                    const bodyEl = document.getElementById('share-body');
+                    if (note.contentFormat === 'markdown' && window.StudyMarkdown?.render) {
+                        bodyEl.innerHTML = window.StudyMarkdown.render(note.content || '');
+                    } else if (window.DOMPurify?.sanitize) {
+                        bodyEl.innerHTML = window.DOMPurify.sanitize(note.content || '', {
+                            ALLOWED_TAGS: ['p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'a', 'img', 'input', 'sup', 'sub', 'mark', 'div', 'span'],
+                            ALLOWED_ATTR: ['href', 'title', 'src', 'alt', 'type', 'checked', 'disabled', 'start', 'align', 'class']
+                        });
+                    } else {
+                        bodyEl.textContent = String(note.content || '');
+                    }
+
+                    // Disable interactive checkboxes & open external links safely
+                    bodyEl.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.disabled = true; });
+                    bodyEl.querySelectorAll('a[href]').forEach(a => {
+                        const href = a.getAttribute('href') || '';
+                        if (/^https?:\/\//i.test(href)) {
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                        }
+                    });
+
+                    const words = countWords(bodyEl.textContent || '');
+                    const timeStr = formatTime(note.updatedAt || row.updated_at);
+                    const metaParts = [];
+                    if (timeStr) metaParts.push(`更新于 ${timeStr}`);
+                    metaParts.push(`${words} 字`);
+                    document.getElementById('share-meta').textContent = metaParts.join(' · ');
+
+                    // Build outline TOC
+                    const headings = Array.from(bodyEl.querySelectorAll('h1, h2, h3, h4'))
+                        .filter(h => (h.textContent || '').trim());
+                    if (headings.length >= 2) {
+                        tocBtn.hidden = false;
+                        tocDrawer.innerHTML = '';
+                        headings.forEach((h, idx) => {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'toc-item';
+                            btn.dataset.level = h.tagName.slice(1);
+                            btn.textContent = h.textContent.trim();
+                            btn.addEventListener('click', () => {
+                                h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                tocDrawer.hidden = true;
+                                tocBtn.classList.remove('active');
+                            });
+                            tocDrawer.appendChild(btn);
+                        });
+                    }
+
+                    document.getElementById('share-loading').hidden = true;
+                    document.getElementById('share-content').hidden = false;
+                } catch (err) {
+                    console.error('[share] load failed:', err);
+                    showError('加载失败', '网络异常，请稍后刷新重试。');
+                }
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
