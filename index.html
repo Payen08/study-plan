@@ -10765,7 +10765,7 @@
         } else {
             const iconBase = new URL('icon-512.png', window.location.href).href;
 
-            // 动态注入多尺寸 apple-touch-icon（iOS / iPadOS 必须使用 PNG）
+            // 动态注入多尺寸 apple-touch-icon（iOS / iPadOS 主屏幕会自动裁剪圆角，需用满铺 PNG 避免黑角）
             [180, 152, 167].forEach(size => {
                 const link = document.createElement('link');
                 link.rel = 'apple-touch-icon';
@@ -10774,6 +10774,44 @@
                 document.head.appendChild(link);
             });
             if (appleIcon) appleIcon.href = iconBase;
+
+            // 生成带圆角的 512x512 PNG（用于浏览器标签页 favicon 与灵动岛/锁屏 MediaSession 封面，避免直角生硬）
+            window.__studyPlanRoundedIconPromise = new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        const size = 512;
+                        const radius = Math.round(size * 0.22);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = size;
+                        canvas.height = size;
+                        const ctx = canvas.getContext('2d');
+                        ctx.beginPath();
+                        if (typeof ctx.roundRect === 'function') {
+                            ctx.roundRect(0, 0, size, size, radius);
+                        } else {
+                            ctx.moveTo(radius, 0);
+                            ctx.arcTo(size, 0, size, size, radius);
+                            ctx.arcTo(size, size, 0, size, radius);
+                            ctx.arcTo(0, size, 0, 0, radius);
+                            ctx.arcTo(0, 0, size, 0, radius);
+                        }
+                        ctx.closePath();
+                        ctx.clip();
+                        ctx.drawImage(img, 0, 0, size, size);
+                        const roundedUrl = canvas.toDataURL('image/png');
+                        window.__studyPlanRoundedIconUrl = roundedUrl;
+                        const fav = document.querySelector('link[rel="icon"]');
+                        if (fav) fav.href = roundedUrl;
+                        resolve(roundedUrl);
+                    } catch (_) {
+                        resolve(iconBase);
+                    }
+                };
+                img.onerror = () => resolve(iconBase);
+                img.src = iconBase;
+            });
 
             const manifestBaseUrl = new URL('./', window.location.href);
             const manifestAppUrl = new URL(window.location.pathname.endsWith('/') ? './' : window.location.pathname.split('/').pop(), manifestBaseUrl);
@@ -15218,79 +15256,123 @@
         function buildMultiElCharMap(els) {
             const chars = [];
             let normStr = '';
+            const blockSpans = [];
             const seen = new Set();
             for (const el of els) {
                 if (!el || !el.isConnected || seen.has(el)) continue;
                 seen.add(el);
                 const m = buildDomCharMap(el);
+                const startIdx = chars.length;
                 for (let i = 0; i < m.chars.length; i++) chars.push(m.chars[i]);
                 normStr += m.normStr;
+                if (chars.length > startIdx) {
+                    blockSpans.push({ el, start: startIdx, end: chars.length });
+                }
             }
-            return { chars, normStr };
+            return { chars, normStr, blockSpans };
+        }
+
+        function resolveTtsBlockList(text, segIndex) {
+            const bound = notebookTtsState.segmentEls?.[segIndex];
+            const connected = (Array.isArray(bound) ? bound : (bound ? [bound] : []))
+                .filter(e => e && e.isConnected);
+            if (connected.length) return connected;
+            // Fallback when DOM was re-rendered (e.g. cloud sync / annotations): re-locate each paragraph in chunk
+            const lines = String(text || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+            const found = [];
+            for (const line of lines) {
+                const matched = findNotebookTtsBlockEl(line, true);
+                if (matched && matched.isConnected && !found.includes(matched)) {
+                    found.push(matched);
+                }
+            }
+            if (!found.length) {
+                const single = findNotebookTtsBlockEl(text, true);
+                if (single && single.isConnected) found.push(single);
+            }
+            if (found.length && Array.isArray(notebookTtsState.segmentEls)) {
+                notebookTtsState.segmentEls[segIndex] = found;
+            }
+            return found;
         }
 
         function prepareNotebookTtsHighlight(text, segIndex = notebookTtsState.index) {
             clearNotebookTtsHighlight();
             if (notebookEditMode) return null;
-            const bound = notebookTtsState.segmentEls?.[segIndex];
-            const boundList = Array.isArray(bound)
-                ? bound.filter(e => e && e.isConnected)
-                : (bound && bound.isConnected ? [bound] : []);
-            const el = boundList[0] || findNotebookTtsBlockEl(text, true);
+            const boundList = resolveTtsBlockList(text, segIndex);
+            const el = boundList[0] || null;
             if (!el) return null;
-            const map = boundList.length > 1 ? buildMultiElCharMap(boundList) : buildDomCharMap(el);
+            const map = buildMultiElCharMap(boundList);
+            if (!map.chars.length) return null;
             const target = normalizeTtsMatchText(text);
             const targetNoNum = target.replace(/^\d+/, '');
             let segStart = -1;
             let segEnd = -1;
-            for (const cand of [target, targetNoNum]) {
-                if (!cand) continue;
-                const idx = map.normStr.indexOf(cand);
-                if (idx !== -1) {
-                    segStart = idx;
-                    segEnd = idx + cand.length;
-                    break;
-                }
-            }
-            if (segStart === -1) {
-                const base = targetNoNum.length >= 4 ? targetNoNum : target;
-                const head = base.slice(0, Math.min(16, base.length));
-                const idx = head.length >= 2 ? map.normStr.indexOf(head) : -1;
-                if (idx !== -1) {
-                    segStart = idx;
-                    segEnd = Math.min(map.normStr.length, idx + base.length);
-                }
-            }
-            if (segStart === -1) {
+            if (boundList.length > 1) {
                 segStart = 0;
                 segEnd = map.chars.length;
+            } else {
+                for (const cand of [target, targetNoNum]) {
+                    if (!cand) continue;
+                    const idx = map.normStr.indexOf(cand);
+                    if (idx !== -1) {
+                        segStart = idx;
+                        segEnd = idx + cand.length;
+                        break;
+                    }
+                }
+                if (segStart === -1) {
+                    const base = targetNoNum.length >= 4 ? targetNoNum : target;
+                    const head = base.slice(0, Math.min(16, base.length));
+                    const idx = head.length >= 2 ? map.normStr.indexOf(head) : -1;
+                    if (idx !== -1) {
+                        segStart = idx;
+                        segEnd = Math.min(map.normStr.length, idx + base.length);
+                    }
+                }
+                if (segStart === -1) {
+                    segStart = 0;
+                    segEnd = map.chars.length;
+                }
             }
-            const segRange = makeDomRangeFromCharMap(map.chars, segStart, segEnd);
+            // Build per-block ranges so CSS.highlights never creates a fragile cross-container Range
+            const segRanges = [];
+            for (const span of map.blockSpans) {
+                const s = Math.max(segStart, span.start);
+                const e = Math.min(segEnd, span.end);
+                if (e > s) {
+                    const r = makeDomRangeFromCharMap(map.chars, s, e);
+                    if (r) segRanges.push(r);
+                }
+            }
             const supportsCssHighlight = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
-            if (supportsCssHighlight && segRange) {
+            if (supportsCssHighlight && segRanges.length) {
                 try {
-                    CSS.highlights.set('nb-tts-seg', new Highlight(segRange));
+                    CSS.highlights.set('nb-tts-seg', new Highlight(...segRanges));
                 } catch (_) {}
             } else {
                 el.classList.add('nb-tts-reading-block');
                 notebookTtsState.activeBlockEl = el;
             }
-            ensureTtsRangeInView(segRange, el);
-            return { el, chars: map.chars, normStr: map.normStr, segStart, segEnd, supportsCssHighlight };
+            ensureTtsRangeInView(segRanges[0] || null, el);
+            return { el, boundList, chars: map.chars, normStr: map.normStr, blockSpans: map.blockSpans, segRanges, segStart, segEnd, supportsCssHighlight, text, segIndex };
         }
 
         function mapWordBoundariesToRanges(boundaries, segMap) {
             if (!Array.isArray(boundaries) || !boundaries.length || !segMap?.supportsCssHighlight) return [];
             let cursor = segMap.segStart;
+            let missStreak = 0;
             const mapped = [];
             for (const b of boundaries) {
                 const word = normalizeTtsMatchText(b?.text || '');
                 if (!word) continue;
-                // Tight forward window for 1-char words so a single miss never causes cursor to jump ahead
-                const maxLookahead = word.length === 1 ? 6 : Math.max(14, word.length + 10);
-                const windowEnd = Math.min(segMap.segEnd, cursor + maxLookahead);
-                const slice = segMap.normStr.slice(cursor, windowEnd);
-                const relIdx = slice.indexOf(word);
+                const tightWindow = word.length === 1 ? 8 : Math.max(20, word.length + 14);
+                let relIdx = segMap.normStr.slice(cursor, Math.min(segMap.segEnd, cursor + tightWindow)).indexOf(word);
+                // Resync search if a single number/symbol/punctuation caused cursor drift
+                if (relIdx === -1 && (word.length >= 2 || missStreak >= 2)) {
+                    const wideWindow = word.length >= 2 ? 120 : 48;
+                    relIdx = segMap.normStr.slice(cursor, Math.min(segMap.segEnd, cursor + wideWindow)).indexOf(word);
+                }
                 if (relIdx !== -1) {
                     const start = cursor + relIdx;
                     const end = Math.min(segMap.segEnd, start + word.length);
@@ -15298,14 +15380,18 @@
                     if (range) {
                         mapped.push({ t: Number(b.t) || 0, d: Number(b.d) || 120, range });
                         cursor = end;
+                        missStreak = 0;
                     }
+                } else {
+                    missStreak++;
                 }
             }
             return mapped;
         }
 
-        function startNotebookTtsWordSync(audio, boundaries, segMap, token, onEarlyEnd = null) {
-            const mapped = mapWordBoundariesToRanges(boundaries, segMap);
+        function startNotebookTtsWordSync(audio, boundaries, initialSegMap, token, onEarlyEnd = null) {
+            let segMap = initialSegMap;
+            let mapped = mapWordBoundariesToRanges(boundaries, segMap);
             let lastWordEndMs = 0;
             if (Array.isArray(boundaries) && boundaries.length) {
                 for (const b of boundaries) {
@@ -15316,6 +15402,25 @@
             if (!mapped.length && !(onEarlyEnd && lastWordEndMs > 0)) return;
             let lastIdx = -1;
             let earlyTriggered = false;
+            const ensureConnectedSegMap = () => {
+                if (!segMap) return false;
+                const sampleRange = mapped[Math.max(0, lastIdx)]?.range || segMap.segRanges?.[0];
+                const detached = !segMap.el?.isConnected || (sampleRange && !sampleRange.startContainer?.isConnected);
+                if (detached) {
+                    const rebuilt = prepareNotebookTtsHighlight(segMap.text, segMap.segIndex);
+                    if (rebuilt) {
+                        segMap = rebuilt;
+                        mapped = mapWordBoundariesToRanges(boundaries, segMap);
+                        lastIdx = -1;
+                        return true;
+                    }
+                    return false;
+                }
+                if (segMap.supportsCssHighlight && segMap.segRanges?.length && !CSS.highlights.has('nb-tts-seg')) {
+                    try { CSS.highlights.set('nb-tts-seg', new Highlight(...segMap.segRanges)); } catch (_) {}
+                }
+                return true;
+            };
             const syncAtCurrentTime = () => {
                 if (token !== notebookTtsState.token || !audio || audio.ended) return false;
                 if (!audio.paused) {
@@ -15330,7 +15435,7 @@
                             }
                         }
                     }
-                    if (mapped.length) {
+                    if (!document.hidden && ensureConnectedSegMap() && mapped.length) {
                         let activeIdx = -1;
                         for (let i = 0; i < mapped.length; i++) {
                             if (mapped[i].t <= ms + 40) activeIdx = i;
@@ -15339,7 +15444,7 @@
                         if (activeIdx !== lastIdx) {
                             lastIdx = activeIdx;
                             try {
-                                if (activeIdx >= 0) {
+                                if (activeIdx >= 0 && mapped[activeIdx].range?.startContainer?.isConnected) {
                                     CSS.highlights.set('nb-tts-word', new Highlight(mapped[activeIdx].range));
                                     ensureTtsRangeInView(mapped[activeIdx].range, segMap.el);
                                 } else {
@@ -15401,15 +15506,14 @@
                 const voiceName = matched ? matched.label.split(' · ')[0] : '微软神经网络';
                 const total = notebookTtsState.segments.length;
                 const cur = total ? Math.min(total, notebookTtsState.index + 1) : 0;
-                const iconUrl = new URL('./icon-512.png', window.location.href).href;
+                const iconUrl = window.__studyPlanRoundedIconUrl || new URL('./icon-512.png', window.location.href).href;
                 if (typeof MediaMetadata !== 'undefined') {
                     navigator.mediaSession.metadata = new MediaMetadata({
                         title: (entry?.title || '多维笔记朗读').trim(),
                         artist: `${voiceName} · 冲刺计划`,
                         album: total ? `第 ${cur} / ${total} 段` : '语音朗读',
                         artwork: [
-                            { src: iconUrl, sizes: '512x512', type: 'image/png' },
-                            { src: iconUrl, sizes: '192x192', type: 'image/png' }
+                            { src: iconUrl, sizes: '512x512', type: 'image/png' }
                         ]
                     });
                 }
